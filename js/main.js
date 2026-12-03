@@ -5,6 +5,8 @@ import { renderHUD, renderIsland, tickIsland, marketScreen, breedScreen, hatcher
 import { registerSW, checkUpdates, isApp } from './update.js';
 import { sfx, applyVol } from './audio.js';
 import './music.js';
+import { startTutorial } from './tutorial.js';
+import { DRAGONS } from './data.js';
 import { $, toast, modal } from './ui.js';
 import { xpNeed } from './data.js';
 
@@ -24,6 +26,15 @@ function badges() {
   $('#breedDot').classList.toggle('hidden', !(S.breed && S.breed.end <= t));
   $('#hatchDot').classList.toggle('hidden', !S.eggs.some(e => eggLeft(e) <= 0));
   const q = claimableCount(); const b = $('#btnQuests'); let i = b.querySelector('.nbadge'); if (!i) { i = document.createElement('i'); i.className = 'nbadge'; b.append(i); } i.textContent = q; i.classList.toggle('hidden', !q);
+}
+// écran de chargement : précharge les images (barre + astuces), 0,9 s minimum, 7 s maximum
+const TIPS = ['Feu bat Nature, Nature bat Eau, Eau bat Feu… et Foudre bat Eau !', 'Un 4e dragon en réserve remplace le premier K.O. en combat.', 'Chaque dragon a un talent passif : lis-le dans sa fiche.', 'Les décorations de l\'île augmentent ta production d\'or.', 'Deux dragons rares d\'un même élément peuvent donner un œuf épique.', 'Certains duos de dragons débloquent une attaque commune.', 'Les quêtes du jour rapportent plus quand ton niveau monte.', '3 étoiles : gagne un combat sans perdre aucun dragon.', 'Les boss ont chacun leur stratégie : observe-les !', 'Range ou libère tes dragons en double dans « Mes dragons ».'];
+function loading() {
+  const urls = [...DRAGONS.map(d => `img/dr/${d.id}.webp`), 'img/guide.webp', ...['feu', 'eau', 'foudre', 'nature'].map(e => `img/ped/${e}.webp`), 'img/egg/myst.webp', 'img/egg/legend.webp'];
+  let n = 0; const bar = $('#ldI'), tip = $('#ldTip'); let k = Math.floor(Math.random() * TIPS.length); const showTip = () => { if (tip) tip.textContent = '💡 ' + TIPS[k++ % TIPS.length]; }; showTip(); const ti = setInterval(showTip, 2200);
+  const one = u => new Promise(r => { const i = new Image(); i.onload = i.onerror = () => { n++; if (bar) bar.style.width = (n / urls.length * 100) + '%'; r(); }; i.src = u; });
+  const t0 = Date.now();
+  return Promise.race([Promise.all(urls.map(one)), new Promise(r => setTimeout(r, 7000))]).then(() => new Promise(r => setTimeout(r, Math.max(0, 900 - (Date.now() - t0))))).then(() => { clearInterval(ti); const l = $('#ldT'); if (l) l.textContent = 'C\'est prêt !'; });
 }
 function boot() {
   document.body.classList.toggle("calm", !!S.calm);
@@ -46,10 +57,11 @@ function boot() {
   let lastLvl = S.lvl;
   onChange(() => badges()); badges();
   setInterval(() => { tickIsland(); badges(); if (S.lvl !== lastLvl) { lastLvl = S.lvl; sfx.level(); toast(`Niveau ${S.lvl} ! +5 gemmes`); } renderHUD(); }, 1000);
-  setTimeout(async () => { $('#splash').classList.add('out'); setTimeout(() => $('#splash').remove(), 600);
-    if (!S.tuto) { S.tuto = 1; save(); await howTo(); }
+  loading().then(async () => { $('#splash').classList.add('out'); setTimeout(() => $('#splash').remove(), 600);
+    window.__afterTuto = () => setTimeout(() => dailyScreen(true), 600);
+    if (S.tu < 99) { S.tuto = 1; startTutorial(); return; }
     await dailyScreen(true);
-  }, 900);
+  });
   registerSW(); if (isApp) setTimeout(() => checkUpdates(), 2500);
   window.__dr = { S, emit, renderIsland };
 }

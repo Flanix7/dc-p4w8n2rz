@@ -57,5 +57,5 @@ export function eggSVG(spId, opt = {}) {
   ${!spId && !empty && !opt.plain ? `<text x="50" y="80" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="44" fill="#8A5A10" opacity=".7">?</text>` : ''}${crack}</svg>`;
 }
 
-export { islandBG, habitatSVG, nestSVG, arenaBG, pedestal, skillIcon } from './scene.js';
+export { islandBG, habitatSVG, nestSVG, arenaBG, pedestal, skillIcon, decoSVG, isletSVG } from './scene.js';
 export { shade } from './dragon.js';

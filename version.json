@@ -1,8 +1,8 @@
 {
  "web": "0.4.0",
- "build": "mx7ccvdj",
+ "build": "mx7ctom1",
  "files": {
-  "css/style.css": "88e71e49ca",
+  "css/style.css": "753fd32f2d",
   "fonts/OFL-Fredoka.txt": "da76025b0f",
   "fonts/fredoka-latin-500-normal.woff2": "d0feaff862",
   "fonts/fredoka-latin-600-normal.woff2": "f56ba4069e",
@@ -60,28 +60,29 @@
   "img/ped/foudre.webp": "9c0aced74f",
   "img/ped/nature.webp": "5a0b743365",
   "img/splash.jpg": "98e20363ee",
-  "index.html": "e7e9efcb69",
-  "js/art.js": "486501c360",
-  "js/audio.js": "f38120619d",
+  "index.html": "1f8e3469a8",
+  "js/art.js": "b374ccac46",
+  "js/audio.js": "871113ba71",
   "js/battle.js": "8122894e4a",
-  "js/data.js": "8b5d8a0d5f",
+  "js/data.js": "d3568c14b1",
   "js/dragon.js": "0890f73d59",
-  "js/main.js": "c77ad1e87f",
+  "js/main.js": "a452878d57",
   "js/music.js": "ecf0345648",
   "js/quests.js": "089cb10ee8",
-  "js/scene.js": "13d1f437ac",
-  "js/screens.js": "ff3df7fcfc",
+  "js/scene.js": "ddb3fbc9d9",
+  "js/screens.js": "0caf36287d",
   "js/social.js": "dd9ebd1929",
-  "js/state.js": "7a0be72404",
+  "js/state.js": "714cee91e0",
+  "js/tutorial.js": "afb09ef0a4",
   "js/ui.js": "758219d070",
   "js/update.js": "9853bfe910",
   "manifest.webmanifest": "f339536d42",
   "robots.txt": "f71d20196d"
  },
  "apk": {
-  "versionCode": 3,
-  "versionName": "0.3.0",
+  "versionCode": 4,
+  "versionName": "0.4.0",
   "url": "",
-  "notes": ""
+  "notes": "v0.4 : tutoriel, musique, quêtes, 31 dragons, 30 étapes et 3 boss."
  }
 }

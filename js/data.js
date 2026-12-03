@@ -338,4 +338,24 @@ export const EGG_SHOP = [
 export const DAILY = [
   { gold: 300 }, { food: 300 }, { gems: 5 }, { gold: 800 }, { rune: 'vent' }, { gems: 12 }, { egg: 'rare' },
 ];
+// ---------- Île : décorations, apparences d'habitat, extensions ----------
+// Chaque décoration posée sur l'île donne +2 % d'or à tous les habitats.
+export const DECOS = [
+  { id: 'lanterne', n: 'Lanterne de pierre', gold: 600 }, { id: 'champis', n: 'Cercle de champignons', gold: 800 },
+  { id: 'banniere', n: 'Bannière de Dracolia', gold: 900 }, { id: 'arbre', n: 'Cerisier en fleurs', gold: 1200 },
+  { id: 'fontaine', n: 'Fontaine', gold: 1500 }, { id: 'arche', n: 'Arche fleurie', gold: 2000 },
+  { id: 'totem', n: 'Totem des éléments', gold: 2500 }, { id: 'statue', n: 'Statue de dragon', gold: 3000 },
+  { id: 'cristal', n: 'Cristal chantant', gems: 25 }, { id: 'oeufor', n: 'Œuf doré géant', gems: 40 },
+];
+export const DECO_BONUS = .02;
+export const SKINS = [
+  { id: 'classique', n: 'Classique', d: 'L\'apparence d\'origine.' },
+  { id: 'nocturne', n: 'Nocturne', gold: 3000, d: 'Ambiance de nuit et lucioles.' },
+  { id: 'dore', n: 'Doré', gold: 6000, d: 'Reflets d\'or et paillettes.' },
+  { id: 'cristal', n: 'Cristal', gems: 60, d: 'Taillé dans le cristal, scintillant.' },
+];
+export const EXPANSIONS = {
+  jardins: { n: 'Îlot des Jardins', d: '+2 parcelles à la Ferme et +3 emplacements de décoration.', gold: 5000, lvl: 6 },
+  sanctuaire: { n: 'Îlot du Sanctuaire', d: '+1 place de dragon dans chaque habitat.', gold: 20000, gems: 80, lvl: 12 },
+};
 export const xpNeed = l => Math.round(60 * Math.pow(l, 1.5));

@@ -1,7 +1,7 @@
 // DRACOLIA — écrans : île, couveuse, croisement, marché, album, carte de combat, fiches.
-import { DRAGON, DRAGONS, ELEMENTS, EL_KEYS, RARITY, SKILLS, HABITATS, HAB_MAX, habSlots, habCap, habUpCost, habMult, goldPerMin, feedCost, MAX_LVL, CROPS, EGG_SHOP, RUNES, RUNE_PRICE, STAGES, WEATHER, COMBOS, SECRETS, HYBRID_OF, breedOdds, rollBreed, DAILY, ULT_NAMES, xpNeed, VERSION, TALENT, TALENTS, CHAPTERS, BOSSES } from './data.js';
-import { S, D, emit, save, now, newDragon, habDragons, habRate, habGold, collect, touchHab, freeSlot, canLiveIn, autoPlace, feed, stats, power, sellValue, release, addRune, equipRune, eggLeft, speedCost, addEgg, hatch, dailyReady, claimDaily, fmtT, fmtN, addXP, reset } from './state.js';
-import { dragonSVG, eggSVG, habitatSVG, nestSVG, islandBG, elIcon, ICON, runeSVG, skillIcon } from './art.js';
+import { DRAGON, DRAGONS, ELEMENTS, EL_KEYS, RARITY, SKILLS, HABITATS, HAB_MAX, habSlots, habCap, habUpCost, habMult, goldPerMin, feedCost, MAX_LVL, CROPS, EGG_SHOP, RUNES, RUNE_PRICE, STAGES, WEATHER, COMBOS, SECRETS, HYBRID_OF, breedOdds, rollBreed, DAILY, ULT_NAMES, xpNeed, VERSION, TALENT, TALENTS, CHAPTERS, BOSSES, DECOS, DECO_BONUS, SKINS, EXPANSIONS } from './data.js';
+import { S, D, emit, save, now, newDragon, habDragons, habRate, habGold, collect, touchHab, freeSlot, canLiveIn, autoPlace, feed, stats, power, sellValue, release, slots, decoCount, decoSlots, addRune, equipRune, eggLeft, speedCost, addEgg, hatch, dailyReady, claimDaily, fmtT, fmtN, addXP, reset } from './state.js';
+import { dragonSVG, eggSVG, habitatSVG, nestSVG, islandBG, elIcon, ICON, runeSVG, skillIcon, decoSVG, isletSVG } from './art.js';
 import { sfx, vol, applyVol, buzz } from './audio.js';
 import { $, h, sleep, toast, modal, sheet, fly, bump, confetti } from './ui.js';
 import { openBattle } from './battle.js';
@@ -28,6 +28,9 @@ function ambient() {
   return `<div class="ambl">${pts.join('')}</div>`;
 }
 const HAB_POS = { feu: [2, 150], foudre: [198, 150], eau: [2, 440], nature: [198, 440] };
+// emplacements de décoration (centre x, bas y) : 5 de base + 3 avec l'Îlot des Jardins
+const DECO_POS = [[192, 332], [70, 440], [322, 440], [118, 476], [272, 476], [30, 398], [362, 398], [192, 254]];
+const skinOf = el => (S.skin && S.skin[el]) || 'classique';
 export function renderIsland() {
   const isl = $('#isl');
   if (!isl.dataset.bg) { isl.innerHTML = islandBG() + '<div id="islLayer"></div>' + ambient(); isl.dataset.bg = 1; }
@@ -35,7 +38,7 @@ export function renderIsland() {
   for (const el of EL_KEYS) {
     const H = S.habs[el]; const [x, y] = HAB_POS[el]; const ds = habDragons(el);
     html += `<div class="habw ${H.built ? '' : 'unbuilt'} ${el === 'foudre' || el === 'nature' ? 'rc' : ''}" data-el="${el}" style="left:${x}px;top:${y}px">
-      <div class="habart">${habitatSVG(el, H.lvl, H.built)}</div>
+      <div class="habart sk-${skinOf(el)}">${habitatSVG(el, H.lvl, H.built)}${H.built && skinOf(el) !== 'classique' ? '<i class="skfx"></i>' : ''}</div>
       ${H.built ? ds.map((d, i) => `<div class="idrg n${i}" data-uid="${d.uid}" style="--dl:${i * .4}s">${dragonSVG(d.sp, { flip: el === 'foudre' || el === 'nature' })}</div>`).join('') : `<div class="buildtag">${ICON.lock(16)} ${HABITATS[el].n}<br><b>${fmtN(HABITATS[el].build)}</b> ${ICON.gold(14)}</div>`}
       ${H.built ? `<div class="hlab">${HABITATS[el].n} <b>${H.lvl}</b></div><div class="bub hidden" data-el="${el}">${ICON.gold(26)}<b></b></div>` : ''}
     </div>`;
@@ -43,7 +46,12 @@ export function renderIsland() {
   const egg = S.eggs[0]; const ready = S.eggs.some(e => eggLeft(e) <= 0);
   html += `<div class="nestw" id="nestW"><div class="nart">${nestSVG(S.eggs.map(e => e.sp))}</div><div class="ntag ${ready ? 'ready' : ''}" id="nestTag">${S.eggs.length ? (ready ? 'Éclosion prête !' : fmtT(eggLeft(egg))) : 'Couveuse'}</div></div>`;
   if (S.breed) html += `<div class="breedtag" id="breedTag">${ICON.clock(14)} <span></span></div>`;
+  const ds = S.deco || { slots: [] };
+  for (let i = 0; i < decoSlots(); i++) { const id = ds.slots[i]; const [x, y] = DECO_POS[i]; if (id) html += `<div class="decow" data-i="${i}" style="left:${x - 26}px;top:${y - 60}px">${decoSVG(id)}</div>`; }
+  for (const [k, x, n] of [['jardins', 0, 'Jardins'], ['sanctuaire', 294, 'Sanctuaire']]) { const b = S.exp && S.exp[k]; html += `<div class="isletw ${b ? 'built' : ''} ${k}" data-k="${k}" style="left:${x}px;top:672px">${isletSVG(k, b)}<span>${b ? n : 'Extension'}</span></div>`; }
   L.innerHTML = html;
+  L.querySelectorAll('.decow').forEach(d => d.onclick = () => decoSheet(+d.dataset.i));
+  L.querySelectorAll('.isletw').forEach(d => d.onclick = () => { sfx.tap(); isletSheet(d.dataset.k); });
   L.querySelectorAll('.habw').forEach(w => w.onclick = e => { if (e.target.closest('.idrg')) return; tapHab(w.dataset.el, w); });
   L.querySelectorAll('.idrg').forEach(d => d.onclick = () => { sfx.tap(); dragonSheet(D(d.dataset.uid)); });
   $('#nestW').onclick = () => { sfx.tap(); hatcheryScreen(); };
@@ -64,7 +72,7 @@ function tapHab(el, w) {
 }
 async function buildHab(el) {
   const c = HABITATS[el].build; sfx.tap();
-  const ok = await modal({ title: `Construire : ${HABITATS[el].n}`, art: `<div class="mhab">${habitatSVG(el, 1)}</div>`, sub: `Habitat ${ELEMENTS[el].n}. Accueille ${habSlots(1)} dragons ${ELEMENTS[el].n.toLowerCase()} (et hybrides).`, actions: [{ label: `Construire · ${fmtN(c)} ${ICON.gold(18)}`, cls: 'orange', value: 1, disabled: S.gold < c }, { label: 'Plus tard', cls: 'soft', value: 0 }] });
+  const ok = await modal({ title: `Construire : ${HABITATS[el].n}`, art: `<div class="mhab">${habitatSVG(el, 1)}</div>`, sub: `Habitat ${ELEMENTS[el].n}. Accueille ${slots(1)} dragons ${ELEMENTS[el].n.toLowerCase()} (et hybrides).`, actions: [{ label: `Construire · ${fmtN(c)} ${ICON.gold(18)}`, cls: 'orange', value: 1, disabled: S.gold < c }, { label: 'Plus tard', cls: 'soft', value: 0 }] });
   if (!ok) return; if (S.gold < c) return sfx.error();
   S.gold -= c; S.habs[el] = { lvl: 1, built: true, last: now() }; addXP(30); sfx.buy(); confetti(30);
   // place les dragons en réserve qui peuvent y vivre
@@ -74,12 +82,18 @@ async function buildHab(el) {
 function habSheet(el) {
   const H = S.habs[el]; const ds = habDragons(el); const cap = habCap(H.lvl); const up = H.lvl < HAB_MAX ? habUpCost(H.lvl) : 0;
   const m = sheet(`${HABITATS[el].n} · niv. ${H.lvl}`, `<div class="hsh"><div class="mhab">${habitatSVG(el, H.lvl)}</div>
-   <div class="kv"><span>Production</span><b>${fmtN(habRate(el))} ${ICON.gold(16)}/min</b></div><div class="kv"><span>Coffre</span><b>${fmtN(habGold(el))} / ${fmtN(cap)}</b></div><div class="kv"><span>Places</span><b>${ds.length} / ${habSlots(H.lvl)}</b></div>
+   <div class="kv"><span>Production</span><b>${fmtN(habRate(el))} ${ICON.gold(16)}/min</b></div><div class="kv"><span>Coffre</span><b>${fmtN(habGold(el))} / ${fmtN(cap)}</b></div><div class="kv"><span>Places</span><b>${ds.length} / ${slots(H.lvl)}</b></div>
+   <h3>Apparence</h3><div class="skins">${SKINS.map(k => { const own = k.id === 'classique' || (S.skins && S.skins[el + ':' + k.id]); const on = skinOf(el) === k.id; return `<button class="skb ${on ? 'on' : ''}" data-sk="${k.id}"><div class="skp sk-${k.id}">${habitatSVG(el, H.lvl)}</div><b>${k.n}</b><small>${on ? 'Équipée' : own ? 'Choisir' : k.gems ? k.gems + ' ' + ICON.gem(12) : fmtN(k.gold) + ' ' + ICON.gold(12)}</small></button>`; }).join('')}</div>
    <h3>Dragons ici</h3><div class="dlist">${ds.map(d => dCard(d)).join('') || '<p class="muted">Aucun dragon.</p>'}</div>
    <h3>Réserve compatible</h3><div class="dlist">${S.dragons.filter(d => d.hab !== el && canLiveIn(d.sp, el)).map(d => dCard(d, `<button class="btn mini" data-mv="${d.uid}" ${freeSlot(el) ? '' : 'disabled'}>Installer ici</button>`)).join('') || '<p class="muted">Aucun autre dragon compatible.</p>'}</div>
-   ${H.lvl < HAB_MAX ? `<button class="btn orange big" id="hUp" ${S.gold < up ? 'disabled' : ''}>Améliorer niv. ${H.lvl + 1} · ${fmtN(up)} ${ICON.gold(18)}</button><p class="muted c">Niv. ${H.lvl + 1} : coffre ${fmtN(habCap(H.lvl + 1))}, ${habSlots(H.lvl + 1)} places, production x${habMult(H.lvl + 1).toFixed(2).replace('.', ',')}</p>` : '<p class="c"><b>Niveau maximum !</b></p>'}</div>`);
+   ${H.lvl < HAB_MAX ? `<button class="btn orange big" id="hUp" ${S.gold < up ? 'disabled' : ''}>Améliorer niv. ${H.lvl + 1} · ${fmtN(up)} ${ICON.gold(18)}</button><p class="muted c">Niv. ${H.lvl + 1} : coffre ${fmtN(habCap(H.lvl + 1))}, ${slots(H.lvl + 1)} places, production x${habMult(H.lvl + 1).toFixed(2).replace('.', ',')}</p>` : '<p class="c"><b>Niveau maximum !</b></p>'}</div>`);
   m.querySelectorAll('.dcard[data-uid]').forEach(c => c.onclick = e => { if (e.target.closest('button')) return; dragonSheet(D(c.dataset.uid)); });
   m.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const d = D(b.dataset.mv); if (d.hab) touchHab(d.hab); touchHab(el); d.hab = el; sfx.buy(); emit('hab'); m.remove(); habSheet(el); });
+  m.querySelectorAll('[data-sk]').forEach(b => b.onclick = async () => { const k = SKINS.find(x => x.id === b.dataset.sk); S.skins = S.skins || {}; S.skin = S.skin || {}; const key = el + ':' + k.id; const own = k.id === 'classique' || S.skins[key];
+    if (!own) { const c = k.gems ? `${k.gems} ${ICON.gem(18)}` : `${fmtN(k.gold)} ${ICON.gold(18)}`; const can = k.gems ? S.gems >= k.gems : S.gold >= k.gold;
+      const ok = await modal({ title: `Apparence ${k.n}`, art: `<div class="mhab skin sk-${k.id}">${habitatSVG(el, H.lvl)}<i class="skfx"></i></div>`, sub: k.d, actions: [{ label: `Acheter · ${c}`, cls: 'orange', value: 1, disabled: !can }, { label: 'Annuler', cls: 'soft', value: 0 }] }); if (!ok) return;
+      if (k.gems) { if (S.gems < k.gems) return sfx.error(); S.gems -= k.gems; } else { if (S.gold < k.gold) return sfx.error(); S.gold -= k.gold; } S.skins[key] = 1; confetti(25); }
+    S.skin[el] = k.id; sfx.buy(); emit('hab'); m.remove(); habSheet(el); });
   const u = m.querySelector('#hUp'); if (u) u.onclick = () => { if (S.gold < up) return; touchHab(el); S.gold -= up; H.lvl++; addXP(20 * H.lvl); sfx.level(); confetti(25); emit('hab'); m.remove(); habSheet(el); toast(`${HABITATS[el].n} niveau ${H.lvl} !`); };
 }
 function dCard(d, extra = '') {
@@ -108,7 +122,7 @@ export function dragonSheet(d) {
   m.querySelector('#dTeam').onclick = () => { if (inTeam) S.team = S.team.filter(u => u !== d.uid); else { if (S.reserve === d.uid) S.reserve = null; if (S.team.length >= 3) S.team.shift(); S.team.push(d.uid); } sfx.tap(); emit('team'); m.remove(); dragonSheet(d); };
   m.querySelector('#dMove').onclick = async () => {
     const opts = EL_KEYS.filter(el => canLiveIn(d.sp, el) && S.habs[el].built);
-    const v = await modal({ title: 'Changer d\'habitat', sub: 'Choisis où installer ' + sp.n + '.', actions: [...opts.map(el => ({ label: `${HABITATS[el].n} (${habDragons(el).length}/${habSlots(S.habs[el].lvl)})`, cls: d.hab === el ? 'soft' : 'blue', value: el, disabled: d.hab !== el && !freeSlot(el) })), { label: 'Réserve', cls: 'soft', value: 'res' }] });
+    const v = await modal({ title: 'Changer d\'habitat', sub: 'Choisis où installer ' + sp.n + '.', actions: [...opts.map(el => ({ label: `${HABITATS[el].n} (${habDragons(el).length}/${slots(S.habs[el].lvl)})`, cls: d.hab === el ? 'soft' : 'blue', value: el, disabled: d.hab !== el && !freeSlot(el) })), { label: 'Réserve', cls: 'soft', value: 'res' }] });
     if (!v) return; if (d.hab) touchHab(d.hab); if (v === 'res') d.hab = null; else { touchHab(v); d.hab = v; } emit('hab'); m.remove(); dragonSheet(d);
   };
   m.querySelectorAll('.rslot').forEach(b => b.onclick = () => runePicker(d, +b.dataset.slot, () => { m.remove(); dragonSheet(d); }));
@@ -158,6 +172,8 @@ export async function hatchAnim(e) {
 
 // ================= Croisement =================
 let bsel = [null, null];
+export function setBreedSel(a, b) { bsel = [a, b]; }
+window.__setBreed = setBreedSel;
 export function breedScreen() {
   const m = sheet('Croisement', '<div id="brL"></div>', 'breeding');
   const draw = () => {
@@ -208,13 +224,13 @@ async function breedReveal(sp) {
 
 // ================= Marché =================
 export function marketScreen(tab = 'hab') {
-  const m = sheet('Marché', `<div class="tabs">${[['hab', 'Habitats'], ['farm', 'Ferme'], ['egg', 'Œufs'], ['rune', 'Runes']].map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div><div id="mkL"></div>`, 'market');
+  const m = sheet('Marché', `<div class="tabs">${[['hab', 'Habitats'], ['farm', 'Ferme'], ['egg', 'Œufs'], ['rune', 'Runes'], ['deco', 'Déco']].map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-t="${k}">${n}</button>`).join('')}</div><div id="mkL"></div>`, 'market');
   m.querySelectorAll('.tab').forEach(t => t.onclick = () => { m.remove(); marketScreen(t.dataset.t); });
   const L = m.querySelector('#mkL');
   const draw = () => {
     if (!document.body.contains(m)) return;
     if (tab === 'hab') L.innerHTML = EL_KEYS.map(el => { const H = S.habs[el]; const c = H.built ? (H.lvl < HAB_MAX ? habUpCost(H.lvl) : 0) : HABITATS[el].build;
-      return `<div class="mrow"><div class="mr-a">${habitatSVG(el, Math.max(1, H.lvl), true)}</div><div class="mr-i"><b>${HABITATS[el].n}</b><small>${elIcon(el, 14)} ${H.built ? `Niveau ${H.lvl} · ${habDragons(el).length}/${habSlots(H.lvl)} dragons` : 'Pas encore construit'}</small></div>
+      return `<div class="mrow"><div class="mr-a">${habitatSVG(el, Math.max(1, H.lvl), true)}</div><div class="mr-i"><b>${HABITATS[el].n}</b><small>${elIcon(el, 14)} ${H.built ? `Niveau ${H.lvl} · ${habDragons(el).length}/${slots(H.lvl)} dragons` : 'Pas encore construit'}</small></div>
       ${H.built && H.lvl >= HAB_MAX ? '<span class="muted">Max</span>' : `<button class="btn ${H.built ? 'green' : 'orange'}" data-hb="${el}" ${S.gold < c ? 'disabled' : ''}>${H.built ? 'Améliorer' : 'Construire'}<small>${fmtN(c)} ${ICON.gold(14)}</small></button>`}</div>`; }).join('');
     if (tab === 'farm') L.innerHTML = `<p class="muted c">Plante, attends, récolte : la nourriture fait monter tes dragons de niveau.</p>` + S.farm.map((f, i) => {
       if (!f) return `<div class="plot"><div class="soil"></div><div class="pi"><b>Parcelle ${i + 1}</b><div class="crops">${CROPS.map(c => `<button class="btn mini green" data-pl="${i}:${c.id}" ${S.gold < c.cost ? 'disabled' : ''}>${c.n}<small>${fmtT(c.t)} · ${fmtN(c.cost)} ${ICON.gold(12)} → ${fmtN(c.food)} ${ICON.food(12)}</small></button>`).join('')}</div></div></div>`;
@@ -222,6 +238,16 @@ export function marketScreen(tab = 'hab') {
       return `<div class="plot"><div class="soil grow g-${f.c} ${l <= 0 ? 'ripe' : ''}"><i></i><i></i><i></i></div><div class="pi"><b>${c.n}</b><small>${l > 0 ? ICON.clock(14) + ' ' + fmtT(l) : 'Prêt à récolter !'}</small>${l > 0 ? '' : `<button class="btn orange" data-hv="${i}">Récolter +${fmtN(c.food)} ${ICON.food(16)}</button>`}</div></div>`; }).join('');
     if (tab === 'egg') L.innerHTML = `<p class="muted c">Œufs de base (les hybrides et légendaires s'obtiennent uniquement par croisement).</p>` + EGG_SHOP.map(o => { const sp = DRAGON[o.sp]; return `<div class="mrow"><div class="mr-a egg">${eggSVG(o.sp)}</div><div class="mr-i"><b>Œuf ${sp.els.map(e => ELEMENTS[e].n).join('')}</b><small>${RCH(sp.r)} éclosion ${fmtT(RARITY[sp.r].hatch)}</small></div><button class="btn orange" data-eg="${o.sp}" ${S.gold < o.cost ? 'disabled' : ''}>Acheter<small>${fmtN(o.cost)} ${ICON.gold(14)}</small></button></div>`; }).join('');
     if (tab === 'rune') L.innerHTML = `<p class="muted c">Chaque dragon a 2 emplacements de rune (ouvre sa fiche pour les équiper).</p>` + Object.entries(RUNES).map(([k, r]) => `<div class="mrow"><div class="mr-a rune">${runeSVG(r, 46)}</div><div class="mr-i"><b>${r.n}</b><small>${r.d} · possédées : ${S.runes.filter(x => x.k === k).length}</small></div><button class="btn orange" data-rn="${k}" ${S.gold < RUNE_PRICE[k] ? 'disabled' : ''}>Acheter<small>${fmtN(RUNE_PRICE[k])} ${ICON.gold(14)}</small></button></div>`).join('');
+    if (tab === 'deco') { const inv = S.deco.inv; const placed = decoCount();
+      L.innerHTML = `<p class="muted c">Chaque décoration posée sur l'île donne <b>+${DECO_BONUS * 100} % d'or</b> à tous les habitats (actuellement +${Math.round(placed * DECO_BONUS * 100)} %, ${placed}/${decoSlots()} emplacements).</p>`
+        + `<div class="mrow exp"><div class="mr-a">${isletSVG('jardins', S.exp.jardins)}</div><div class="mr-i"><b>Extensions de l'île</b><small>Îlot des Jardins, Îlot du Sanctuaire…</small></div><button class="btn blue" id="mkExp">Voir</button></div>`
+        + DECOS.map(o => { const n = inv[o.id] || 0; const c = o.gems ? `${o.gems} ${ICON.gem(14)}` : `${fmtN(o.gold)} ${ICON.gold(14)}`; const can = o.gems ? S.gems >= o.gems : S.gold >= o.gold;
+          return `<div class="mrow"><div class="mr-a">${decoSVG(o.id)}</div><div class="mr-i"><b>${o.n}</b><small>${n ? `En réserve : ${n}` : 'Décoration'} · +${DECO_BONUS * 100} % d'or</small></div><div class="mbtns">${n ? `<button class="btn green mini" data-dp="${o.id}">Placer</button>` : ''}<button class="btn orange" data-db="${o.id}" ${can ? '' : 'disabled'}>Acheter<small>${c}</small></button></div></div>`; }).join('');
+      const ex = L.querySelector('#mkExp'); if (ex) ex.onclick = () => isletSheet('jardins');
+      L.querySelectorAll('[data-db]').forEach(b => b.onclick = () => { const o = DECOS.find(x => x.id === b.dataset.db); if (o.gems ? S.gems < o.gems : S.gold < o.gold) return sfx.error(); if (o.gems) S.gems -= o.gems; else S.gold -= o.gold; EL_KEYS.forEach(touchHab);
+        const i = placeDeco(o.id); sfx.buy(); buzz(15); emit('hab'); toast(i >= 0 ? `${o.n} placée sur l'île ! (+${DECO_BONUS * 100} % d'or)` : `${o.n} rangée : plus d'emplacement libre.`); draw(); });
+      L.querySelectorAll('[data-dp]').forEach(b => b.onclick = () => { const id = b.dataset.dp; EL_KEYS.forEach(touchHab); S.deco.inv[id]--; const i = placeDeco(id, true); if (i < 0) { S.deco.inv[id]++; sfx.error(); return toast('Plus d\'emplacement libre sur l\'île. Range une décoration (touche-la sur l\'île).'); } sfx.buy(); emit('hab'); draw(); });
+    }
     L.querySelectorAll('[data-hb]').forEach(b => b.onclick = () => { const el = b.dataset.hb; if (!S.habs[el].built) { m.remove(); buildHab(el); } else { m.remove(); habSheet(el); } });
     L.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const [i, c] = b.dataset.pl.split(':'); const C = CROPS.find(x => x.id === c); if (S.gold < C.cost) return sfx.error(); S.gold -= C.cost; S.farm[+i] = { c, end: now() + C.t * 1000 }; sfx.buy(); emit('farm'); draw(); });
     L.querySelectorAll('[data-hv]').forEach(b => b.onclick = () => { const i = +b.dataset.hv; const C = CROPS.find(x => x.id === S.farm[i].c); S.food += C.food; S.farm[i] = null; addXP(3); track('farm'); sfx.coins(); fly(b, '#foodPill', ICON.food(20), 5); setTimeout(() => bump('#foodPill'), 600); emit('farm'); draw(); });
@@ -313,6 +339,7 @@ export function settingsScreen(checkUpdates) {
     <button class="btn soft big" id="stCalm">Animations : ${S.calm ? 'réduites' : 'complètes'}</button>
     <button class="btn blue big" id="stUpd">Vérifier les mises à jour</button>
     <button class="btn soft big" id="stHelp">Comment jouer</button>
+    <button class="btn soft big" id="stTuto">Revoir le tutoriel avec Lumo</button>
     <div class="kv"><span>Dragons</span><b>${S.dragons.length}</b></div><div class="kv"><span>Combats gagnés</span><b>${S.stats.wins}/${S.stats.battles}</b></div><div class="kv"><span>Croisements</span><b>${S.stats.bred}</b></div><div class="kv"><span>Éclosions</span><b>${S.stats.hatched}</b></div>
     <p class="muted c">Dracolia ${VERSION} · Flanix Games<br>Jeu 100 % gratuit, sans achat. Les gemmes se gagnent en jouant.<br>Dragons illustrés (art original), décors, musique et sons générés en code · police Fredoka (OFL).</p>
     <button class="btn red" id="stReset">Effacer ma partie</button></div>`);
@@ -323,6 +350,7 @@ export function settingsScreen(checkUpdates) {
   m.querySelector('#stCalm').onclick = () => { S.calm = !S.calm; document.body.classList.toggle('calm', !!S.calm); save(); m.remove(); settingsScreen(checkUpdates); };
   m.querySelector('#stUpd').onclick = () => checkUpdates({ manual: true });
   m.querySelector('#stHelp').onclick = () => howTo();
+  m.querySelector('#stTuto').onclick = async () => { m.remove(); const t = await import('./tutorial.js'); S.tu = 0; t.startTutorial(); };
   m.querySelector('#stReset').onclick = async () => { if (await modal({ title: 'Tout effacer ?', sub: 'Ta progression sera perdue définitivement.', actions: [{ label: 'Effacer', cls: 'red', value: 1 }, { label: 'Annuler', cls: 'soft', value: 0 }] })) { reset(); location.reload(); } };
 }
 export function howTo() {
@@ -386,3 +414,29 @@ export function questsScreen(tab = 'd') {
   }
 }
 export { claimableCount };
+
+// ================= Île : décorations & extensions =================
+function placeDeco(id, fromInv) {
+  const n = decoSlots(); const i = S.deco.slots.slice(0, n).findIndex(x => !x);
+  if (i < 0) { if (!fromInv) S.deco.inv[id] = (S.deco.inv[id] || 0) + 1; return -1; }
+  S.deco.slots[i] = id; return i;
+}
+async function decoSheet(i) {
+  const id = S.deco.slots[i]; const o = DECOS.find(x => x.id === id); if (!o) return; sfx.tap();
+  const v = await modal({ title: o.n, art: `<div class="sp-art">${decoSVG(id)}</div>`, sub: `<p>+${DECO_BONUS * 100} % d'or pour tous les habitats tant qu'elle est sur l'île.</p>`, actions: [{ label: 'Ranger', cls: 'soft', value: 'store' }, { label: 'Marché · Déco', cls: 'blue', value: 'shop' }, { label: 'Fermer', cls: 'soft', value: 0 }] });
+  if (v === 'store') { EL_KEYS.forEach(touchHab); S.deco.slots[i] = null; S.deco.inv[id] = (S.deco.inv[id] || 0) + 1; sfx.tap(); emit('hab'); toast('Décoration rangée (Marché › Déco pour la replacer).'); }
+  if (v === 'shop') marketScreen('deco');
+}
+export async function isletSheet(k) {
+  const E = EXPANSIONS[k]; const built = S.exp && S.exp[k];
+  const other = k === 'jardins' ? 'sanctuaire' : 'jardins';
+  if (built) { const v = await modal({ title: E.n, art: `<div class="mhab">${isletSVG(k, true)}</div>`, sub: `<p>${E.d}</p><p class="muted">Extension construite ✔</p>`, actions: [{ label: EXPANSIONS[other].n, cls: 'soft', value: 'o' }, { label: 'Fermer', cls: 'blue', value: 0 }] }); if (v === 'o') isletSheet(other); return; }
+  const lockLvl = S.lvl < E.lvl; const can = !lockLvl && S.gold >= E.gold && (!E.gems || S.gems >= E.gems);
+  const price = `${fmtN(E.gold)} ${ICON.gold(18)}${E.gems ? ` + ${E.gems} ${ICON.gem(18)}` : ''}`;
+  const v = await modal({ title: E.n, art: `<div class="mhab">${isletSVG(k, true)}</div>`, sub: `<p>${E.d}</p>${lockLvl ? `<p class="muted">${ICON.lock(14)} Disponible au niveau ${E.lvl} (tu es niveau ${S.lvl}).</p>` : ''}`,
+    actions: [{ label: `Construire · ${price}`, cls: 'orange', value: 1, disabled: !can }, { label: EXPANSIONS[other].n, cls: 'soft', value: 'o' }] });
+  if (v === 'o') return isletSheet(other); if (v !== 1 || !can) return;
+  S.gold -= E.gold; if (E.gems) S.gems -= E.gems; S.exp[k] = 1; EL_KEYS.forEach(touchHab);
+  if (k === 'jardins') S.farm.push(null, null);
+  addXP(80); sfx.level(); buzz([30, 40, 30]); confetti(60); emit('hab'); toast(`${E.n} construit !`);
+}

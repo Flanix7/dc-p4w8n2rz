@@ -1,6 +1,6 @@
 // DRACOLIA — état du joueur, sauvegarde localStorage, économie.
 import { track } from './quests.js';
-import { DRAGON, HABITATS, habSlots, habCap, habMult, goldPerMin, RARITY, xpNeed, feedCost, MAX_LVL, RUNES, DAILY } from './data.js';
+import { DRAGON, HABITATS, habSlots, habCap, habMult, goldPerMin, RARITY, xpNeed, feedCost, MAX_LVL, RUNES, DAILY, DECO_BONUS } from './data.js';
 const KEY = 'dracolia.save.v1';
 export const now = () => Date.now();
 let uidc = 1;
@@ -12,7 +12,7 @@ function fresh() {
     v: 1, created: t, name: 'Dresseur', lvl: 1, xp: 0, gold: 400, gems: 20, food: 150,
     habs: { feu: { lvl: 1, built: true, last: t }, nature: { lvl: 1, built: true, last: t }, eau: { lvl: 0, built: false, last: t }, foudre: { lvl: 0, built: false, last: t } },
     dragons: [], eggs: [], hatchSlots: 2, breed: null, farm: [null, null, null],
-    runes: [], seen: {}, owned: {}, stages: {}, daily: { last: '', streak: 0 }, team: [], reserve: null, sound: true, vol: { music: .55, sfx: .85 }, haptic: true, tuto: 0, stats: { battles: 0, wins: 0, bred: 0, hatched: 0 },
+    runes: [], seen: {}, owned: {}, stages: {}, daily: { last: '', streak: 0 }, tu: 0, team: [], reserve: null, deco: { inv: {}, slots: [null, null, null, null, null, null, null, null] }, skin: {}, skins: {}, exp: {}, sound: true, vol: { music: .55, sfx: .85 }, haptic: true, tuto: 0, stats: { battles: 0, wins: 0, bred: 0, hatched: 0 },
     friends: [], // voir social.js
   };
   const a = newDragon('braisillon', 2); a.hab = 'feu'; const b = newDragon('feuillu', 2); b.hab = 'nature';
@@ -22,7 +22,7 @@ function fresh() {
   return s;
 }
 export let S = load();
-export function load() { try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.v === 1) return { ...fresh(), ...r }; } catch (e) { } return fresh(); }
+export function load() { try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && r.v === 1) { const o = { ...fresh(), ...r }; if (!('tu' in r)) o.tu = 99; /* parties d'avant la v0.4 : pas de tutoriel */ return o; } } catch (e) { } return fresh(); }
 export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
 export function reset() { localStorage.removeItem(KEY); S = fresh(); save(); }
 setInterval(save, 5000);
@@ -43,9 +43,12 @@ export const D = uid => S.dragons.find(d => d.uid === uid);
 export function habOf(d) { return d.hab; }
 export function canLiveIn(sp, el) { const E = DRAGON[sp].els; return DRAGON[sp].legend || E.includes(el); }
 export function habDragons(el) { return S.dragons.filter(d => d.hab === el); }
-export function freeSlot(el) { const h = S.habs[el]; return h.built && habDragons(el).length < habSlots(h.lvl); }
+export const slots = l => l ? habSlots(l) + (S.exp && S.exp.sanctuaire ? 1 : 0) : 0;
+export const decoCount = () => (S.deco ? S.deco.slots.filter(Boolean).length : 0);
+export const decoSlots = () => 5 + (S.exp && S.exp.jardins ? 3 : 0);
+export function freeSlot(el) { const h = S.habs[el]; return h.built && habDragons(el).length < slots(h.lvl); }
 export function autoPlace(d) { for (const el of DRAGON[d.sp].els.concat(['feu', 'eau', 'foudre', 'nature'])) if (canLiveIn(d.sp, el) && freeSlot(el)) { d.hab = el; return el; } d.hab = null; return null; }
-export function habRate(el) { const h = S.habs[el]; if (!h.built) return 0; return habDragons(el).reduce((a, d) => a + goldPerMin(d.sp, d.lvl), 0) * habMult(h.lvl); }
+export function habRate(el) { const h = S.habs[el]; if (!h.built) return 0; return habDragons(el).reduce((a, d) => a + goldPerMin(d.sp, d.lvl), 0) * habMult(h.lvl) * (1 + DECO_BONUS * decoCount()); }
 export function habGold(el) { const h = S.habs[el]; if (!h.built) return 0; const r = habRate(el); return Math.min(habCap(h.lvl), Math.floor(r * (now() - h.last) / 60000)); }
 export function collect(el) { const g = habGold(el); if (g <= 0) return 0; S.gold += g; S.habs[el].last = now(); addXP(Math.max(1, Math.round(g / 25))); track('collect', g); return g; }
 // la production continue depuis l'ancien total quand on change un dragon de place

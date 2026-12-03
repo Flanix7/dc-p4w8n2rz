@@ -21,7 +21,7 @@ export function A() {
 export function applyVol() { if (!ctx) return; const v = vol(); master.gain.value = S.sound ? 1 : 0; sfxBus.gain.value = v.sfx; musBus.gain.value = v.music * .55; }
 export const buses = () => ({ ctx: A(), mus: musBus, rev });
 addEventListener('pointerdown', () => A(), { once: true });
-document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
+if (typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
 function tone(f, d = .12, type = 'sine', v = .18, t0 = 0, slide = 0, dest) {
   const c = A(); if (!c || !S.sound) return; const t = c.currentTime + t0; const o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
@@ -64,6 +64,9 @@ export const sfx = {
   boss: () => { tone(55, 1.4, 'sawtooth', .18, 0, .9); tone(82, 1.4, 'square', .08, .05, .9); noise(1.2, .15, 0, 80, 800); },
   pop: () => tone(880, .08, 'sine', .1, 0, 1.8),
 };
+// vibrations associées à certains sons (Android)
+const HAP = { coins: 15, buy: 12, error: [20, 30, 20], hatch: [30, 50, 80], legend: [50, 50, 100, 50, 150], level: [20, 40, 20], breed: 25, quest: [15, 30, 15] };
+for (const [k, p] of Object.entries(HAP)) { const f = sfx[k]; sfx[k] = (...a) => { buzz(p); return f(...a); }; }
 export const elSfx = el => ({ feu: sfx.fire, eau: sfx.water, foudre: sfx.zap, nature: sfx.leaf }[el] || sfx.hit)();
 // vibrations (Android / navigateurs compatibles), désactivables dans les réglages
-export function buzz(p = 20) { if (S.haptic === false) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
+export function buzz(p = 20) { if (S.haptic === false || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
