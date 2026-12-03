@@ -2,7 +2,7 @@
 import { DRAGON, DRAGONS, ELEMENTS, EL_KEYS, RARITY, SKILLS, HABITATS, HAB_MAX, habSlots, habCap, habUpCost, habMult, goldPerMin, feedCost, MAX_LVL, CROPS, EGG_SHOP, RUNES, RUNE_PRICE, STAGES, WEATHER, COMBOS, SECRETS, HYBRID_OF, breedOdds, rollBreed, DAILY, ULT_NAMES, xpNeed, VERSION, TALENT, TALENTS, CHAPTERS, BOSSES } from './data.js';
 import { S, D, emit, save, now, newDragon, habDragons, habRate, habGold, collect, touchHab, freeSlot, canLiveIn, autoPlace, feed, stats, power, addRune, equipRune, eggLeft, speedCost, addEgg, hatch, dailyReady, claimDaily, fmtT, fmtN, addXP, reset } from './state.js';
 import { dragonSVG, eggSVG, habitatSVG, nestSVG, islandBG, elIcon, ICON, runeSVG, skillIcon } from './art.js';
-import { sfx } from './audio.js';
+import { sfx, vol, applyVol, buzz } from './audio.js';
 import { $, h, sleep, toast, modal, sheet, fly, bump, confetti } from './ui.js';
 import { openBattle } from './battle.js';
 import { FRIENDS_ENABLED, socialInfo, demoFriends } from './social.js';
@@ -301,13 +301,18 @@ export function friendsScreen() {
 export function settingsScreen(checkUpdates) {
   const m = sheet('Réglages', `<div class="settings">
     <button class="btn soft big" id="stSound">Son : ${S.sound ? 'activé' : 'coupé'}</button>
+    <div class="vols"><label>Musique<input type="range" min="0" max="100" value="${Math.round(vol().music * 100)}" id="vMus"></label><label>Effets<input type="range" min="0" max="100" value="${Math.round(vol().sfx * 100)}" id="vSfx"></label></div>
+    <button class="btn soft big" id="stHap">Vibrations : ${S.haptic === false ? 'coupées' : 'activées'}</button>
     <button class="btn soft big" id="stCalm">Animations : ${S.calm ? 'réduites' : 'complètes'}</button>
     <button class="btn blue big" id="stUpd">Vérifier les mises à jour</button>
     <button class="btn soft big" id="stHelp">Comment jouer</button>
     <div class="kv"><span>Dragons</span><b>${S.dragons.length}</b></div><div class="kv"><span>Combats gagnés</span><b>${S.stats.wins}/${S.stats.battles}</b></div><div class="kv"><span>Croisements</span><b>${S.stats.bred}</b></div><div class="kv"><span>Éclosions</span><b>${S.stats.hatched}</b></div>
-    <p class="muted c">Dracolia ${VERSION} · Flanix Games<br>Jeu 100 % gratuit, sans achat. Les gemmes se gagnent en jouant.<br>Dragons illustrés (art original), décors et sons faits en code · police Fredoka (OFL).</p>
+    <p class="muted c">Dracolia ${VERSION} · Flanix Games<br>Jeu 100 % gratuit, sans achat. Les gemmes se gagnent en jouant.<br>Dragons illustrés (art original), décors, musique et sons générés en code · police Fredoka (OFL).</p>
     <button class="btn red" id="stReset">Effacer ma partie</button></div>`);
-  m.querySelector('#stSound').onclick = () => { S.sound = !S.sound; emit('sound'); m.remove(); settingsScreen(checkUpdates); };
+  m.querySelector('#stSound').onclick = () => { S.sound = !S.sound; applyVol(); emit('sound'); m.remove(); settingsScreen(checkUpdates); };
+  m.querySelector('#vMus').oninput = e => { vol().music = e.target.value / 100; applyVol(); }; m.querySelector('#vMus').onchange = () => save();
+  m.querySelector('#vSfx').oninput = e => { vol().sfx = e.target.value / 100; applyVol(); }; m.querySelector('#vSfx').onchange = () => { save(); sfx.coin(); };
+  m.querySelector('#stHap').onclick = () => { S.haptic = S.haptic === false; save(); buzz(30); m.remove(); settingsScreen(checkUpdates); };
   m.querySelector('#stCalm').onclick = () => { S.calm = !S.calm; document.body.classList.toggle('calm', !!S.calm); save(); m.remove(); settingsScreen(checkUpdates); };
   m.querySelector('#stUpd').onclick = () => checkUpdates({ manual: true });
   m.querySelector('#stHelp').onclick = () => howTo();

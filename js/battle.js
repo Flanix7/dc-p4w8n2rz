@@ -4,8 +4,9 @@
 import { DRAGON, SKILLS, ULTS, ULT_NAMES, COMBOS, STATUS, WEATHER, STAGES, ELEMENTS, elemMult, RUNES, TALENT, TALENTS, BOSSES } from './data.js';
 import { S, D, stats, addXP, addRune, emit } from './state.js';
 import { dragonSVG, elIcon, arenaBG, pedestal, ICON, runeSVG, skillIcon } from './art.js';
-import { sfx, elSfx } from './audio.js';
-import { modal, toast, $, h, sleep } from './ui.js';
+import { sfx, elSfx, buzz } from './audio.js';
+import { playMusic, jingle } from './music.js';
+import { modal, toast, $, h, sleep, confetti } from './ui.js';
 
 const EN_MAX = 10, EN_START = 3, EN_TURN = 2, EN_RECH = 3;
 const rnd = Math.random;
@@ -186,8 +187,13 @@ export function openBattle(stageIdx, teamUids, done, reserveUid) {
   $('#btQuit').onclick = async () => { if (await modal({ title: 'Abandonner ?', sub: 'Tu perdras ce combat.', actions: [{ label: 'Abandonner', cls: 'red', value: 1 }, { label: 'Continuer', cls: 'soft', value: 0 }] })) finish('lose'); };
   $('#btInfo').onclick = helpModal;
   for (const u of B.all) unitEl(u).onclick = () => tapUnit(u);
-  refresh(); setTimeout(loop, 600);
+  refresh(); window.__inBattle = 1; playMusic(B.st.boss ? 'boss' : 'battle');
+  if (B.st.boss) { bossIntro().then(() => setTimeout(loop, 300)); } else setTimeout(loop, 600);
   log(`Météo : ${B.W.n}. ${B.W.d}`);
+}
+async function bossIntro() {
+  const bo = B.E.find(u => u.boss); const f = h(`<div class="bossintro"><div class="bi-band"><small>BOSS</small><b>${BOSSES[B.st.boss].n}</b><em>${BOSSES[B.st.boss].d}</em></div></div>`);
+  $('#battle').append(f); sfx.boss(); buzz([30, 60, 30]); unitEl(bo).classList.add('roar'); await sleep(2100); f.classList.add('out'); unitEl(bo).classList.remove('roar'); await sleep(300); f.remove();
 }
 function slot(u) {
   return `<div class="bslot ${u.side} ${u.boss ? 'boss' : ''}" id="bt-${u.side}${u.i}"><div class="bbar"><span class="bel">${u.els.map(e => elIcon(e, 18)).join('')}</span><div class="hp"><i></i><em></em></div><span class="blv">${u.lvl}</span></div>
@@ -263,6 +269,7 @@ async function run(u, a, target) {
   if (a !== 'recharge') elSfx(res.sk.el); else sfx.shield();
   await sleep(220);
   if (res.targets && res.sk.pow > 0) for (const t of res.targets) if (t && t.side !== u.side) shot(u, t, res.sk.el, res.sk.tgt === 'all' || res.sk.ult);
+  if (res.sk.ult && res.targets && res.targets[0] && res.targets[0].side !== u.side) setTimeout(() => punch(res.targets[Math.floor(res.targets.length / 2)] || res.targets[0], 1.07), 330);
   await sleep(res.sk.pow > 0 ? 330 : 100);
   await animate(res.ev); refresh(); await sleep(450);
   endTurn(B, u); B.cur = null; loop();
@@ -270,15 +277,16 @@ async function run(u, a, target) {
 async function animate(ev) {
   for (const e of ev) {
     if (e.kind === 'dmg') { const el = unitEl(e.u); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); (e.crit || e.m > 1.2 ? sfx.crit : sfx.hit)();
-      pop(e.u, '-' + e.d, e.crit ? 'crit' : e.m > 1.2 ? 'sup' : e.m < .9 ? 'weak' : ''); if (e.m > 1.2) pop(e.u, 'Super efficace !', 'lbl'); else if (e.m < .9) pop(e.u, 'Peu efficace…', 'lbl'); if (e.crit) pop(e.u, 'Critique !', 'lbl');
-      if (e.crit || e.m > 1.2) shake(); }
+      pop(e.u, '-' + e.d, e.crit ? 'crit' : e.m > 1.2 ? 'sup' : e.m < .9 ? 'weak' : ''); if (e.m > 1.2) pop(e.u, 'Super efficace !', 'lbl'); else if (e.m < .9) pop(e.u, 'Peu efficace…', 'lbl');
+      if (e.crit) await critFx(e.u); else if (e.m > 1.2) { shake(); punch(e.u, 1.035); }
+      if (e.u.side === 'p') buzz(e.crit ? 45 : 18); }
     else if (e.kind === 'dot') { pop(e.u, '-' + e.d, 'dot-' + e.st); }
     else if (e.kind === 'heal') { pop(e.u, '+' + e.v, 'heal'); sfx.heal(); }
     else if (e.kind === 'shield') pop(e.u, '🛡 ' + e.v, 'shield');
     else if (e.kind === 'status') pop(e.u, STATUS[e.status].n + ' !', 'stx st-' + e.status);
     else if (e.kind === 'recharge') pop(e.a, '+' + EN_RECH + ' ⚡', 'en');
     else if (e.kind === 'phase') { pop(e.u, e.txt, 'crit'); log(`<b>${e.u.n}</b> : ${e.txt}`); shake(); if (e.weather) { const root = $('#battle'); root.className = root.className.replace(/w-\w+/, 'w-' + e.weather); root.querySelector('.arena-bg')?.remove(); root.insertAdjacentHTML('afterbegin', arenaBG(e.weather)); const wc = root.querySelector('.wchip'); if (wc) wc.textContent = B.W.n; } await sleep(500); }
-    else if (e.kind === 'ko') { const el = unitEl(e.u); el.classList.add('ko'); pop(e.u, 'K.O.', 'crit'); }
+    else if (e.kind === 'ko') { const el = unitEl(e.u); el.classList.add('ko'); pop(e.u, 'K.O.', 'crit'); buzz(60); }
     await sleep(e.kind === 'dmg' ? 160 : 90);
   }
   refresh();
@@ -314,29 +322,57 @@ function vfx(x, y, el, big) {
   setTimeout(() => root.remove(), 900);
 }
 window.__vfx = vfx;
+// caméra : petit zoom vers la cible (désactivé en animations réduites)
+function punch(u, k = 1.06) {
+  if (document.body.classList.contains('calm')) return; const r = $('#battle'), el = unitEl(u); if (!el) return; const b = el.querySelector('.bart').getBoundingClientRect();
+  r.style.transformOrigin = `${b.left + b.width / 2}px ${b.top + b.height / 2}px`;
+  r.animate([{ transform: 'scale(1)' }, { transform: `scale(${k})`, offset: .35 }, { transform: 'scale(1)' }], { duration: 340, easing: 'cubic-bezier(.2,.8,.3,1)' });
+}
+// coup critique : texte géant, éclair blanc, mini ralenti
+async function critFx(u) {
+  const el = unitEl(u); const fx = h('<div class="critfx"><b>CRITIQUE !</b></div>'); const b = el.querySelector('.bart').getBoundingClientRect();
+  fx.style.left = Math.max(95, Math.min(innerWidth - 95, b.left + b.width / 2)) + 'px'; fx.style.top = (b.top + b.height * .35) + 'px'; $('#battle').append(fx);
+  const fl = h('<div class="flash soft"></div>'); $('#battle').append(fl); setTimeout(() => fl.remove(), 300); setTimeout(() => fx.remove(), 1100);
+  el.classList.add('hitstop'); shake(); punch(u, 1.08); await sleep(180); el.classList.remove('hitstop');
+}
 function shake() { const r = $('#battle'); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); }
 async function ultShow(u, sk, partner) {
   const E = ELEMENTS[sk.el]; const f = $('#ultfx'); sfx.ult();
-  f.innerHTML = `<div class="rays" style="--c:${E.c};--l:${E.l}"></div><div class="ultart">${dragonSVG(u.sp)}</div>${partner ? `<div class="ultart p2">${dragonSVG(partner.sp)}</div>` : ''}<div class="ultname"><small>${partner ? 'ATTAQUE DUO' : 'ULTIME'}</small>${sk.n}</div>`;
-  f.className = 'ultfx on el-' + sk.el; await sleep(1500); f.classList.add('out'); const fl = h('<div class="flash"></div>'); $('#battle').append(fl); setTimeout(() => fl.remove(), 500); shake(); await sleep(250); f.className = 'ultfx';
+  f.innerHTML = `<div class="lb t"></div><div class="lb b"></div><div class="rays" style="--c:${E.c};--l:${E.l}"></div><div class="ultglow" style="--c:${E.c}"></div><div class="ultpts">${Array.from({ length: 26 }, (_, i) => `<i class="up up-${sk.el}" style="--a:${i * 13.8}deg;--d:${(i % 5) * .08}s;--r:${120 + (i * 37) % 90}px"></i>`).join('')}</div><div class="ultart">${dragonSVG(u.sp)}</div>${partner ? `<div class="ultart p2">${dragonSVG(partner.sp)}</div>` : ''}<div class="ultname"><small>${partner ? 'ATTAQUE DUO' : 'ULTIME'}</small>${sk.n}</div>`;
+  f.className = 'ultfx on el-' + sk.el; buzz([20, 40, 60]); await sleep(1500); f.classList.add('out'); const fl = h('<div class="flash"></div>'); $('#battle').append(fl); setTimeout(() => fl.remove(), 500); shake();
+  const sw = h(`<div class="shockw" style="--c:${E.l}"></div>`); $('#battle').append(sw); setTimeout(() => sw.remove(), 800); sfx.boom(); await sleep(250); f.className = 'ultfx';
 }
 async function finish(r) {
   if (B.over) return; B.over = true; const st = B.st, idx = B.stageIdx;
-  S.stats.battles++;
+  S.stats.battles++; playMusic(null);
   if (r === 'win') {
-    S.stats.wins++; sfx.win();
+    S.stats.wins++; jingle('win'); buzz([30, 50, 30]);
     const lost = B.P.filter(u => !u.alive).length; const stars = lost === 0 ? 3 : lost === 1 ? 2 : 1;
-    const first = !S.stages[idx]; S.stages[idx] = Math.max(S.stages[idx] || 0, stars);
-    const gold = first ? st.gold : Math.round(st.gold * .4), food = first ? st.food : Math.round(st.food * .4), gems = first ? st.gems : (stars === 3 ? 1 : 0);
-    S.gold += gold; S.food += food; S.gems += gems; addXP(first ? 60 + idx * 15 : 20);
+    const first = !S.stages[idx]; const prevStars = S.stages[idx] || 0; S.stages[idx] = Math.max(prevStars, stars);
+    const gold = first ? st.gold : Math.round(st.gold * .4), food = first ? st.food : Math.round(st.food * .4), gems = first ? st.gems : (stars === 3 && prevStars < 3 ? Math.max(3, Math.round(st.gems / 3)) : stars === 3 ? 1 : 0);
+    const xp = first ? 60 + idx * 15 : 20;
+    S.gold += gold; S.food += food; S.gems += gems; addXP(xp);
     let rune = null; if (first && st.rune) { rune = addRune(st.rune); }
     for (const u of B.E) S.seen[u.sp] = 1;
-    emit('battle');
-    await modal({ title: 'Victoire !', cls: 'win', art: `<div class="stars">${[1, 2, 3].map(i => ICON.star(44, i <= stars)).join('')}</div>`,
-      sub: `<div class="rew">${ICON.gold(22)} +${gold} &nbsp; ${ICON.food(22)} +${food}${gems ? ` &nbsp; ${ICON.gem(22)} +${gems}` : ''}</div>${rune ? `<div class="rew">${runeSVG(RUNES[rune.k], 30)} ${RUNES[rune.k].n} obtenue !</div>` : ''}${first ? '' : '<small>Récompenses réduites (étape déjà gagnée)</small>'}`,
-      actions: [{ label: 'Continuer', cls: 'orange', value: 1 }], closable: false });
-  } else { sfx.lose(); emit('battle'); await modal({ title: 'Défaite…', sub: 'Nourris tes dragons, équipe des runes, ou profite des avantages d\'élément (Feu > Nature > Eau > Feu, Foudre > Eau).', actions: [{ label: 'Retour', cls: 'soft', value: 1 }], closable: false }); }
-  $('#battle').className = 'battle'; $('#battle').innerHTML = ''; const d = onDone; B = null; d && d(r);
+    if (st.boss) S.stats.bosses = (S.stats.bosses || 0) + (first ? 1 : 0);
+    emit('battle'); emit('win:' + idx + ':' + stars);
+    const cnt = (ic, v, k) => v ? `<span class="vr" style="--d:${k * .25}s">${ic}<b data-to="${v}">0</b></span>` : '';
+    await modal({ title: st.boss && first ? 'Boss vaincu !' : 'Victoire !', cls: 'win vic', art: `<div class="vrays"></div><div class="stars seq">${[1, 2, 3].map(i => `<span class="vst ${i <= stars ? 'got' : ''}" data-i="${i}">${ICON.star(52, i <= stars)}</span>`).join('')}</div>`,
+      sub: `<div class="srules"><span class="${stars >= 1 ? 'ok' : ''}">★ Victoire</span><span class="${stars >= 2 ? 'ok' : ''}">★★ 1 K.O. max</span><span class="${stars >= 3 ? 'ok' : ''}">★★★ aucun K.O.</span></div>
+      <div class="rew vrew">${cnt(ICON.gold(26), gold, 0)}${cnt(ICON.food(26), food, 1)}${cnt(ICON.gem(26), gems, 2)}<span class="vr" style="--d:.75s"><em class="xpb">XP</em><b data-to="${xp}">0</b></span></div>${rune ? `<div class="rew rrune">${runeSVG(RUNES[rune.k], 30)} ${RUNES[rune.k].n} obtenue !</div>` : ''}${first ? '' : '<small>Récompenses réduites (étape déjà gagnée)</small>'}`,
+      actions: [{ label: 'Continuer', cls: 'orange', value: 1 }], closable: false, onOpen: m => winAnim(m) });
+  } else { jingle('lose'); buzz(120); emit('battle'); await modal({ title: 'Défaite…', cls: 'lose', sub: `<p>${['Nourris tes dragons pour les faire monter de niveau.', 'Équipe des runes depuis la fiche d\'un dragon.', 'Profite des avantages d\'élément : Feu > Nature > Eau > Feu, Foudre > Eau.', 'Place un 4e dragon en réserve : il remplace le premier K.O.', 'Les talents passifs changent tout : lis-les dans la fiche de chaque dragon.'][Math.floor(Math.random() * 5)]}</p>`, actions: [{ label: 'Retour', cls: 'soft', value: 1 }], closable: false }); }
+  $('#battle').className = 'battle'; $('#battle').innerHTML = ''; $('#battle').style.transformOrigin = ''; window.__inBattle = 0; playMusic('island'); const d = onDone; B = null; d && d(r);
+}
+async function winAnim(m) {
+  const calm = document.body.classList.contains('calm');
+  const st = [...m.querySelectorAll(".vst")];
+  for (const s of st) { await sleep(calm ? 60 : 320); s.classList.add('vin'); if (s.classList.contains('got')) { sfx.star(+s.dataset.i - 1); if (!calm) confetti(12); } }
+  for (const b of m.querySelectorAll('[data-to]')) {
+    const to = +b.dataset.to; const t0 = performance.now(), dur = calm ? 1 : 700;
+    await new Promise(res => { const f = () => { const k = Math.min(1, (performance.now() - t0) / dur); b.textContent = '+' + Math.round(to * (1 - Math.pow(1 - k, 3))).toLocaleString('fr-FR'); if (k < 1) { sfx.tick(); requestAnimationFrame(f); } else res(); }; f(); });
+    b.parentElement.classList.add('done');
+  }
 }
 function helpModal() {
   modal({ title: 'Comment combattre', sub: `<div class="help">

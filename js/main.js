@@ -3,7 +3,8 @@ import { S, onChange, emit, eggLeft, save, now } from './state.js';
 import { ICON, eggSVG } from './art.js';
 import { renderHUD, renderIsland, tickIsland, marketScreen, breedScreen, hatcheryScreen, mapScreen, albumScreen, dailyScreen, friendsScreen, settingsScreen, howTo } from './screens.js';
 import { registerSW, checkUpdates, isApp } from './update.js';
-import { sfx } from './audio.js';
+import { sfx, applyVol } from './audio.js';
+import './music.js';
 import { $, toast, modal } from './ui.js';
 import { xpNeed } from './data.js';
 
@@ -22,7 +23,7 @@ function boot() {
   document.querySelectorAll('#nav button').forEach(b => { b.querySelector('.nb').innerHTML = NAV[b.dataset.n]; b.onclick = () => { sfx.tap(); ({ market: () => marketScreen(), breed: breedScreen, hatch: hatcheryScreen, battle: mapScreen, album: () => albumScreen() })[b.dataset.n](); }; });
   $('#btnDaily').onclick = () => { sfx.tap(); dailyScreen(false); };
   $('#btnFriends').onclick = () => { sfx.tap(); friendsScreen(); };
-  $('#btnSound').onclick = () => { S.sound = !S.sound; emit('sound'); sfx.tap(); };
+  $('#btnSound').onclick = () => { S.sound = !S.sound; applyVol(); emit('sound'); sfx.tap(); };
   $('#btnGear').onclick = () => { sfx.tap(); settingsScreen(checkUpdates); };
   $('#lvlB').onclick = () => toast(`Niveau ${S.lvl} · ${S.xp}/${xpNeed(S.lvl)} XP<br>Chaque niveau donne 5 gemmes.`);
   onChange(w => { renderHUD(); if (['hab', 'hatch', 'breed', 'feed', 'egg', 'team', 'battle'].includes(w)) renderIsland(); });

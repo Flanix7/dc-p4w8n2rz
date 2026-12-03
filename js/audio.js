@@ -1,41 +1,69 @@
 // DRACOLIA — sons générés en code (WebAudio), aucun fichier audio.
+// Bus : master (coupure) → effets (volume effets) / musique (volume musique, voir music.js).
 import { S } from './state.js';
-let ctx; const A = () => { if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (ctx && ctx.state === 'suspended') ctx.resume(); return ctx; };
+let ctx, master, sfxBus, musBus, rev;
+export const vol = () => (S.vol || (S.vol = { music: .55, sfx: .85 }));
+export function A() {
+  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+    master = ctx.createGain(); master.connect(ctx.destination);
+    // compresseur doux pour éviter la saturation
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
+    sfxBus = ctx.createGain(); sfxBus.connect(comp); musBus = ctx.createGain(); musBus.connect(comp);
+    // petite réverbération générée (bruit qui décroît) pour la musique
+    rev = ctx.createConvolver(); const len = ctx.sampleRate * 1.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+    rev.buffer = ir; const rg = ctx.createGain(); rg.gain.value = .22; rev.connect(rg).connect(musBus);
+    applyVol();
+  }
+  if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
+  return ctx;
+}
+export function applyVol() { if (!ctx) return; const v = vol(); master.gain.value = S.sound ? 1 : 0; sfxBus.gain.value = v.sfx; musBus.gain.value = v.music * .55; }
+export const buses = () => ({ ctx: A(), mus: musBus, rev });
 addEventListener('pointerdown', () => A(), { once: true });
-function tone(f, d = .12, type = 'sine', v = .18, t0 = 0, slide = 0) {
+document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
+function tone(f, d = .12, type = 'sine', v = .18, t0 = 0, slide = 0, dest) {
   const c = A(); if (!c || !S.sound) return; const t = c.currentTime + t0; const o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + d);
-  o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + .05);
+  o.connect(g).connect(dest || sfxBus); o.start(t); o.stop(t + d + .05);
 }
 function noise(d = .2, v = .2, t0 = 0, hp = 800, lp = 6000) {
   const c = A(); if (!c || !S.sound) return; const t = c.currentTime + t0; const b = c.createBuffer(1, c.sampleRate * d, c.sampleRate); const a = b.getChannelData(0);
   for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length);
   const s = c.createBufferSource(); s.buffer = b; const f1 = c.createBiquadFilter(); f1.type = 'highpass'; f1.frequency.value = hp; const f2 = c.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = lp;
-  const g = c.createGain(); g.gain.value = v; s.connect(f1).connect(f2).connect(g).connect(c.destination); s.start(t);
+  const g = c.createGain(); g.gain.value = v; s.connect(f1).connect(f2).connect(g).connect(sfxBus); s.start(t);
 }
 export const sfx = {
-  tap: () => tone(660, .06, 'triangle', .12),
+  tap: () => { tone(660, .06, 'triangle', .1); tone(990, .04, 'sine', .05, .02); },
   coin: () => { tone(988, .08, 'square', .07); tone(1319, .18, 'square', .07, .07); },
-  coins: () => { for (let i = 0; i < 5; i++) tone(900 + i * 140, .1, 'square', .05, i * .05); },
-  buy: () => { tone(523, .1, 'triangle', .14); tone(784, .16, 'triangle', .14, .08); },
-  error: () => tone(200, .18, 'sawtooth', .08, 0, .7),
+  coins: () => { for (let i = 0; i < 5; i++) tone(900 + i * 140, .1, 'square', .05, i * .05); tone(2637, .3, 'sine', .04, .25); },
+  buy: () => { tone(523, .1, 'triangle', .14); tone(784, .16, 'triangle', .14, .08); tone(1047, .2, 'sine', .06, .14); },
+  error: () => { tone(200, .18, 'sawtooth', .07, 0, .7); tone(150, .2, 'square', .04, .06, .8); },
   crack: () => { noise(.08, .3, 0, 1500); tone(300, .05, 'square', .06); },
-  hatch: () => { noise(.25, .25, 0, 600); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .3, 'triangle', .14, .1 + i * .09)); },
-  legend: () => { [392, 523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, .5, 'sawtooth', .06, i * .1)); tone(1568, 1.2, 'triangle', .14, .8); },
+  hatch: () => { noise(.25, .25, 0, 600); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, .3, 'triangle', .14, .1 + i * .09)); tone(2093, .6, 'sine', .05, .55); },
+  legend: () => { [392, 523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, .5, 'sawtooth', .05, i * .1)); tone(1568, 1.2, 'triangle', .14, .8); noise(1.2, .08, .7, 3000, 9000); },
   breed: () => { [440, 554, 659, 880].forEach((f, i) => tone(f, .25, 'sine', .14, i * .12)); },
   hit: () => { noise(.12, .3, 0, 300, 3000); tone(160, .12, 'square', .1, 0, .5); },
-  crit: () => { noise(.18, .35, 0, 200, 4000); tone(110, .25, 'sawtooth', .14, 0, .4); },
-  fire: () => noise(.35, .28, 0, 200, 2200),
-  water: () => { noise(.3, .2, 0, 600, 3000); tone(700, .25, 'sine', .08, 0, .5); },
-  zap: () => { for (let i = 0; i < 4; i++) tone(1200 - i * 200, .05, 'sawtooth', .08, i * .04); },
-  leaf: () => { tone(500, .2, 'triangle', .1, 0, 1.6); noise(.2, .1, 0, 2000); },
-  heal: () => [659, 880, 1175].forEach((f, i) => tone(f, .25, 'sine', .12, i * .07)),
-  shield: () => tone(440, .35, 'triangle', .12, 0, 1.5),
+  crit: () => { noise(.22, .4, 0, 200, 5000); tone(110, .3, 'sawtooth', .16, 0, .35); tone(1760, .15, 'square', .05, .02, .5); },
+  boom: () => { tone(70, .5, 'sine', .3, 0, .4); noise(.4, .25, 0, 60, 900); },
+  fire: () => { noise(.35, .28, 0, 200, 2200); tone(220, .3, 'sawtooth', .04, 0, .5); },
+  water: () => { noise(.3, .2, 0, 600, 3000); tone(700, .25, 'sine', .08, 0, .5); tone(1100, .12, 'sine', .05, .1, .6); },
+  zap: () => { for (let i = 0; i < 5; i++) tone(1400 - i * 220, .05, 'sawtooth', .07, i * .035); noise(.1, .15, 0, 3000); },
+  leaf: () => { tone(500, .2, 'triangle', .1, 0, 1.6); noise(.2, .1, 0, 2000); tone(900, .15, 'sine', .05, .08, 1.3); },
+  heal: () => [659, 880, 1175, 1568].forEach((f, i) => tone(f, .28, 'sine', .1, i * .07)),
+  shield: () => { tone(440, .35, 'triangle', .12, 0, 1.5); tone(880, .3, 'sine', .05, .05, 1.2); },
   ult: () => { tone(80, 1.2, 'sawtooth', .16, 0, 6); noise(1, .25, .2, 200, 5000); [523, 784, 1047].forEach((f, i) => tone(f, .6, 'square', .05, .6 + i * .12)); },
   win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, .22, 'triangle', .15, i * .12)),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, .35, 'triangle', .14, i * .2)),
   level: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .18, 'square', .07, i * .08)),
   whoosh: () => noise(.3, .18, 0, 400, 1800),
+  star: (i = 0) => { const f = [1047, 1319, 1568][i] || 1568; tone(f, .35, 'triangle', .14); tone(f * 2, .4, 'sine', .06, .04); noise(.25, .06, 0, 5000, 10000); },
+  tick: () => tone(1800, .03, 'square', .025),
+  quest: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, .22, 'triangle', .1, i * .08)); tone(2349, .5, 'sine', .04, .35); },
+  boss: () => { tone(55, 1.4, 'sawtooth', .18, 0, .9); tone(82, 1.4, 'square', .08, .05, .9); noise(1.2, .15, 0, 80, 800); },
+  pop: () => tone(880, .08, 'sine', .1, 0, 1.8),
 };
 export const elSfx = el => ({ feu: sfx.fire, eau: sfx.water, foudre: sfx.zap, nature: sfx.leaf }[el] || sfx.hit)();
+// vibrations (Android / navigateurs compatibles), désactivables dans les réglages
+export function buzz(p = 20) { if (S.haptic === false) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
