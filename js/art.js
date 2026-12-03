@@ -39,7 +39,7 @@ export function runeSVG(rune, s = 40) {
   return `<svg width="${s}" height="${s}" viewBox="0 0 40 40"><defs><radialGradient id="${id}" cx=".35" cy=".3"><stop offset="0" stop-color="${shade(rune.c, .6)}"/><stop offset="1" stop-color="${shade(rune.c, -.35)}"/></radialGradient></defs><path d="M20 2 36 12v16L20 38 4 28V12z" fill="url(#${id})" stroke="#2A1A08" stroke-width="2"/><path d="M20 6 32 14v12L20 34 8 26V14z" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/><path d="M14 13 20 27 26 13M16 19h8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/></svg>`;
 }
 
-export { dragonSVG, BODY } from './dragon.js';
+export { dragonSVG, BODY, drawD, starChip, stageOf, STAGE_N } from './dragon.js';
 
 // ---------- Œuf ----------
 const EL_ORDER = ['feu', 'eau', 'foudre', 'nature'];

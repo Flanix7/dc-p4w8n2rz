@@ -1,7 +1,10 @@
 // DRACOLIA — musique générée en code : séquenceur WebAudio avec anticipation (aucun fichier audio).
 // Thèmes : île (majeur, calme), combat (mineur, rapide), boss, + jingles de victoire / défaite.
 import { S } from './state.js';
-import { A, buses } from './audio.js';
+import { A, buses, loadSnd, sndBuf } from './audio.js';
+// v0.5 : pistes libres CC0 (web/snd, voir CREDITS.md) ; le séquenceur en code joue en attendant le chargement ou si le fichier manque.
+const TRACK = { island: 'm-island', battle: 'm-battle', boss: 'm-boss' };
+let amb = null;
 const mf = m => 440 * Math.pow(2, (m - 69) / 12);
 // mélodies en croches (0 = silence), accords par mesure (MIDI)
 const THEMES = {
@@ -30,7 +33,7 @@ function hit(c, dest, t, kind) {
   const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = kind === 's' ? 1200 : 7000; const g = c.createGain(); g.gain.value = kind === 's' ? .16 : .05; s.connect(f).connect(g).connect(dest); s.start(t);
 }
 function schedule() {
-  const { ctx: c } = buses(); if (!c || !cur || !out) return; const T = THEMES[cur]; const e8 = 60 / T.bpm / 2;
+  const { ctx: c } = buses(); if (!c || !cur || !out || out.file) return; const T = THEMES[cur]; const e8 = 60 / T.bpm / 2;
   while (next < c.currentTime + .15) {
     const t = next, bar = Math.floor(step / 8) % T.chords.length, s8 = step % 8, ch = T.chords[bar];
     const m = T.mel[step % T.mel.length]; if (m) { note(c, out, mf(m), t, e8 * 1.7, T.lead, T.lv); note(c, out.rev, mf(m + 12), t, e8 * 1.2, 'sine', T.lv * .25); }
@@ -53,9 +56,16 @@ export function playMusic(name) {
   out = b.ctx.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(1, b.ctx.currentTime, .4); out.connect(b.mus);
   out.rev = b.ctx.createGain(); out.rev.connect(out); out.rev.connect(b.rev);
   step = 0; next = b.ctx.currentTime + .1; if (!timer) timer = setInterval(schedule, 40);
+  const o = out, tr = TRACK[name];
+  const startFile = buf => { if (!buf || out !== o || cur !== name) return; const c = b.ctx; const src = c.createBufferSource(); src.buffer = buf; src.loop = true; const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(1.5, c.currentTime, .6); src.connect(g).connect(o); src.start(); o.file = src; o.fg = g; o.disconnect = ((d) => () => { try { src.stop(); } catch (e) { } d.call(o); })(o.disconnect); };
+  if (tr) { if (sndBuf(tr)) startFile(sndBuf(tr)); else loadSnd(tr).then(startFile); }
+  // ambiance de forêt sous la musique de l'île
+  if (amb) { const a = amb; a.g.gain.setTargetAtTime(0, b.ctx.currentTime, .3); setTimeout(() => { try { a.s.stop(); } catch (e) { } }, 1500); amb = null; }
+  if (name === 'island') loadSnd('amb-forest').then(buf => { if (!buf || cur !== 'island' || amb) return; const c = b.ctx; const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(.5, c.currentTime, 1); s.connect(g).connect(b.mus); s.start(); amb = { s, g }; });
 }
 export function jingle(kind) {
   const b = buses(); if (!b.ctx || !S.sound) return; const c = b.ctx; const g = c.createGain(); g.connect(b.mus); g.connect(b.rev); const t = c.currentTime + .05;
+  if (kind === 'win' && sndBuf('win')) { const s = c.createBufferSource(); s.buffer = sndBuf('win'); const g2 = c.createGain(); g2.gain.value = 1.6; s.connect(g2).connect(b.mus); s.start(); return; }
   if (kind === 'win') {
     [[72, 0], [76, .12], [79, .24], [84, .36], [79, .6], [84, .72]].forEach(([m, d]) => { note(c, g, mf(m), t + d, .4, 'square', .06); note(c, g, mf(m - 12), t + d, .4, 'triangle', .08); });
     [60, 64, 67, 72].forEach(m => note(c, g, mf(m), t + .72, 1.6, 'sawtooth', .025, .05)); hit(c, g, t + .72, 'k'); hit(c, g, t + .72, 's');

@@ -12,12 +12,14 @@ import { modal, toast, $, h, sleep, confetti } from './ui.js';
 const EN_MAX = 10, EN_START = 3, EN_TURN = 2, EN_RECH = 3;
 const rnd = Math.random;
 
-function mkUnit(side, i, sp, lvl, d) {
-  const base = d ? stats(d) : stats({ sp, lvl, runes: [] });
+function mkUnit(side, i, sp, lvl, d, star = 0) {
+  const base = d ? stats(d) : stats({ sp, lvl, runes: [], star });
   const tal = TALENT[sp], T = TALENTS[tal] || {};
   const u = { side, i, sp, lvl, uid: d?.uid, n: DRAGON[sp].n, els: DRAGON[sp].els, max: base.hp, hp: base.hp, atk: base.atk, def: base.def, spd: base.spd,
     en: EN_START, ult: 0, ct: rnd() * 20, st: {}, procs: base.procs.slice(), regen: base.regen, ultRate: 1 + base.ult, guard: false, alive: true, skills: DRAGON[sp].sk.slice(),
-    tal, crit: .08, turns: 0 };
+    tal, crit: .08 + (base.crit || 0), turns: 0, star: d ? d.star || 0 : star, chroma: d?.chroma };
+  // v0.5 : plats cuisinés et compagnon (côté joueur)
+  if (side === 'p' && typeof window !== 'undefined' && window.__buffs) { const b = window.__buffs(); if (b.atk) u.atk = Math.round(u.atk * (1 + b.atk)); if (b.hp) { u.max = Math.round(u.max * (1 + b.hp)); u.hp = u.max; } if (b.def) u.def = Math.round(u.def * (1 + b.def)); if (b.spd) u.spd += b.spd; if (b.crit) u.crit += b.crit; }
   // talents passifs
   if (T.proc) u.procs.push(T.proc);
   if (tal === 'vif') u.spd = Math.round(u.spd * 1.12 * 10) / 10;
@@ -29,10 +31,11 @@ function mkUnit(side, i, sp, lvl, d) {
   return u;
 }
 export function makeBattle(stageIdx, teamUids, reserveUid) {
-  const st = STAGES[stageIdx]; const W = WEATHER[st.w];
+  const st = typeof stageIdx === 'object' ? stageIdx : STAGES[stageIdx]; const W = WEATHER[st.w];
   const P = teamUids.map((u, i) => { const d = D(u); return mkUnit('p', i, d.sp, d.lvl, d); });
-  const E = st.foes.map(([sp, lvl], i) => mkUnit('e', i, sp, lvl + (st.boss && i === 1 ? 1 : 0)));
-  const BM = { b1: [1.35, 1], b2: [2, 1.1], b3: [2.2, 1.2] }[st.boss];
+  const E = st.foes.map(([sp, lvl, star], i) => mkUnit('e', i, sp, lvl + (st.boss && i === 1 ? 1 : 0), null, star || 0));
+  if (st.em) E.forEach(u => { u.max = Math.round(u.max * st.em); u.hp = u.max; u.atk = Math.round(u.atk * st.em); });
+  const BM = (st.bm && st.bm[st.boss]) || { b1: [1.35, 1], b2: [2, 1.1], b3: [2.2, 1.2] }[st.boss];
   if (st.boss) E.forEach((u, i) => { const k = BM[i === 1 ? 0 : 1]; u.max = Math.round(u.max * k); u.hp = u.max; if (i === 1) { u.boss = st.boss; u.phase = 1; if (u.st.bouclier) u.st.bouclier.amt = Math.round(u.max * .12); } });
   const rd = reserveUid && !teamUids.includes(reserveUid) && D(reserveUid);
   const R = rd ? mkUnit('p', 3, rd.sp, rd.lvl, rd) : null;
@@ -178,8 +181,8 @@ export function openBattle(stageIdx, teamUids, done, reserveUid) {
   B = makeBattle(stageIdx, teamUids, reserveUid); onDone = done; busy = false; pick = null; window.__B = B;
   const root = $('#battle'); root.className = 'battle on w-' + B.wk;
   root.innerHTML = `${arenaBG(B.wk)}<div class="wfx"></div>
-  <div class="bt-top"><button class="b-quit" id="btQuit">✕</button><div class="b-title"><b>${B.st.n}</b><span class="wchip">${B.W.n}</span></div>${B.R ? `<div class="rsv" id="btRsv" title="Réserve">${dragonSVG(B.R.sp)}<small>Réserve</small></div>` : ''}<button class="b-info" id="btInfo">?</button></div>
-  ${B.E.some(u => u.boss) ? `<div class="bossbar" id="btBoss"><b>${BOSSES[B.st.boss].n}</b><div class="hp"><i></i></div></div>` : ''}
+  <div class="bt-top"><button class="b-quit" id="btQuit">✕</button><div class="b-title"><b>${B.st.n}</b><span class="wchip">${B.W.n}</span></div>${B.R ? `<div class="rsv" id="btRsv" title="Réserve">${dragonSVG(B.R.sp, { lvl: B.R.lvl, star: B.R.star, chroma: B.R.chroma })}<small>Réserve</small></div>` : ''}<button class="b-info" id="btInfo">?</button></div>
+  ${B.E.some(u => u.boss) ? `<div class="bossbar" id="btBoss"><b>${(B.st.bossN || BOSSES[B.st.boss].n)}</b><div class="hp"><i></i></div></div>` : ''}
   <div class="order still" id="btOrder"></div>
   <div class="row foes ${B.st.boss ? 'hasboss' : ''}">${B.E.map(u => slot(u)).join('')}</div>
   <div class="b-log" id="btLog"></div>
@@ -193,13 +196,13 @@ export function openBattle(stageIdx, teamUids, done, reserveUid) {
   log(`Météo : ${B.W.n}. ${B.W.d}`);
 }
 async function bossIntro() {
-  const bo = B.E.find(u => u.boss); const f = h(`<div class="bossintro"><div class="bi-band"><small>BOSS</small><b>${BOSSES[B.st.boss].n}</b><em>${BOSSES[B.st.boss].d}</em></div></div>`);
+  const bo = B.E.find(u => u.boss); const f = h(`<div class="bossintro"><div class="bi-band"><small>BOSS</small><b>${(B.st.bossN || BOSSES[B.st.boss].n)}</b><em>${(B.st.bossD || BOSSES[B.st.boss].d)}</em></div></div>`);
   $('#battle').append(f); sfx.boss(); buzz([30, 60, 30]); unitEl(bo).classList.add('roar'); await sleep(2100); f.classList.add('out'); unitEl(bo).classList.remove('roar'); await sleep(300); f.remove();
 }
 function slot(u) {
-  return `<div class="bslot ${u.side} ${u.boss ? 'boss' : ''}" id="bt-${u.side}${u.i}"><div class="bbar"><span class="bel">${u.els.map(e => elIcon(e, 18)).join('')}</span><div class="hp"><i></i><em></em></div><span class="blv">${u.lvl}</span></div>
+  return `<div class="bslot ${u.side} ${u.boss ? 'boss' : ''}" id="bt-${u.side}${u.i}"><div class="bbar"><span class="bel">${u.els.map(e => elIcon(e, 18)).join('')}</span><div class="hp"><i></i><em></em></div><span class="blv">${u.lvl}</span>${u.star ? `<span class="bst s${u.star}">${'★'.repeat(u.star)}</span>` : ''}</div>
   ${u.side === 'p' ? '<div class="en"><i></i></div><div class="ug"><i></i></div>' : ''}<div class="sts"></div>
-  <div class="bdr">${pedestal(u.els[0])}<div class="bart">${dragonSVG(u.sp, { flip: u.side === 'e' })}</div></div><div class="bnm">${u.n}</div></div>`;
+  <div class="bdr">${pedestal(u.els[0])}<div class="bart">${dragonSVG(u.sp, { flip: u.side === 'e', lvl: u.lvl, star: u.star, chroma: u.chroma })}</div></div><div class="bnm">${u.n}</div></div>`;
 }
 function refresh() {
   for (const u of B.all) {
@@ -211,7 +214,7 @@ function refresh() {
   }
   const bb = $('#btBoss'); if (bb) { const bo = B.E.find(u => u.boss); bb.querySelector('i').style.width = (bo.hp / bo.max * 100) + '%'; bb.classList.toggle('p2', bo.phase === 2 || !!bo.enraged); }
   const ord = predictOrder(B, 7);
-  $('#btOrder').innerHTML = `<span class="olab">Ordre</span>` + ord.map((u, i) => `<span class="ob ${u.side} ${i === 0 ? 'now' : ''}">${dragonSVG(u.sp, { flip: u.side === 'e' })}</span>`).join('');
+  $('#btOrder').innerHTML = `<span class="olab">Ordre</span>` + ord.map((u, i) => `<span class="ob ${u.side} ${i === 0 ? 'now' : ''}">${dragonSVG(u.sp, { flip: u.side === 'e', lvl: u.lvl, star: u.star, chroma: u.chroma })}</span>`).join('');
 }
 const stGlyph = k => ({ brulure: '🔥', gel: '❄', paralysie: '⚡', poison: '☠', bouclier: '🛡', soin: '✚', boost: '▲', marque: '◎' }[k]);
 function log(t) { const l = $('#btLog'); if (!l) return; l.innerHTML = `<span>${t}</span>`; }
@@ -248,6 +251,7 @@ function tapUnit(u) {
 async function loop() {
   if (!B || B.over) return;
   const r = checkEnd(B); if (r) return finish(r);
+  if (B.st.turnLimit && B.turn >= B.st.turnLimit) return finish('time');
   const sw = reserveIn(B); if (sw) await reserveAnim(sw);
   const u = advance(B); B.cur = u; B.turn++; refresh();
   const t = startTurn(B, u); await animate(t.ev); refresh();
@@ -339,12 +343,27 @@ async function critFx(u) {
 function shake() { const r = $('#battle'); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); }
 async function ultShow(u, sk, partner) {
   const E = ELEMENTS[sk.el]; const f = $('#ultfx'); sfx.ult();
-  f.innerHTML = `<div class="lb t"></div><div class="lb b"></div><div class="rays" style="--c:${E.c};--l:${E.l}"></div><div class="ultglow" style="--c:${E.c}"></div><div class="ultpts">${Array.from({ length: 26 }, (_, i) => `<i class="up up-${sk.el}" style="--a:${i * 13.8}deg;--d:${(i % 5) * .08}s;--r:${120 + (i * 37) % 90}px"></i>`).join('')}</div><div class="ultart">${dragonSVG(u.sp)}</div>${partner ? `<div class="ultart p2">${dragonSVG(partner.sp)}</div>` : ''}<div class="ultname"><small>${partner ? 'ATTAQUE DUO' : 'ULTIME'}</small>${sk.n}</div>`;
+  f.innerHTML = `<div class="lb t"></div><div class="lb b"></div><div class="rays" style="--c:${E.c};--l:${E.l}"></div><div class="ultglow" style="--c:${E.c}"></div><div class="ultpts">${Array.from({ length: 26 }, (_, i) => `<i class="up up-${sk.el}" style="--a:${i * 13.8}deg;--d:${(i % 5) * .08}s;--r:${120 + (i * 37) % 90}px"></i>`).join('')}</div><div class="ultart">${dragonSVG(u.sp, { lvl: u.lvl, star: u.star, chroma: u.chroma })}</div>${partner ? `<div class="ultart p2">${dragonSVG(partner.sp)}</div>` : ''}<div class="ultname"><small>${partner ? 'ATTAQUE DUO' : 'ULTIME'}</small>${sk.n}</div>`;
   f.className = 'ultfx on el-' + sk.el; buzz([20, 40, 60]); await sleep(1500); f.classList.add('out'); const fl = h('<div class="flash"></div>'); $('#battle').append(fl); setTimeout(() => fl.remove(), 500); shake();
   const sw = h(`<div class="shockw" style="--c:${E.l}"></div>`); $('#battle').append(sw); setTimeout(() => sw.remove(), 800); sfx.boom(); await sleep(250); f.className = 'ultfx';
 }
+// v0.5 : fin de combat pour les modes (tour, arène, donjon, événements, boss mondial…) : st.onEnd(r, info) donne les récompenses
+async function finishCustom(r) {
+  const st = B.st; S.stats.battles++; playMusic(null);
+  const lost = B.P.filter(u => !u.alive).length; const stars = r === 'win' ? (lost === 0 ? 3 : lost === 1 ? 2 : 1) : 0;
+  const dmg = B.E.reduce((a, u) => a + (u.max - Math.max(0, u.hp)), 0);
+  if (r === 'win') { S.stats.wins++; track('win'); if (stars === 3) track('stars3'); }
+  const R = st.onEnd(r, { stars, dmg, B }) || {}; const ok = r === 'win' || R.ok;
+  S.gold += R.gold || 0; S.food += R.food || 0; S.gems += R.gems || 0; S.ess = (S.ess || 0) + (R.ess || 0); if (R.xp) addXP(Math.round(R.xp * (S.pet === 'plume' ? 1.15 : 1)));
+  emit('battle'); if (ok) { jingle('win'); buzz([30, 50, 30]); } else { jingle('lose'); buzz(120); }
+  const cnt = (ic, v, k) => v ? `<span class="vr" style="--d:${k * .25}s">${ic}<b data-to="${v}">0</b></span>` : '';
+  await modal({ title: R.title || (ok ? 'Victoire !' : 'Défaite…'), cls: ok ? 'win vic' : 'lose', art: ok && r === 'win' ? `<div class="vrays"></div><div class="stars seq">${[1, 2, 3].map(i => `<span class="vst ${i <= stars ? 'got' : ''}" data-i="${i}">${ICON.star(52, i <= stars)}</span>`).join('')}</div>` : (ok ? '<div class="vrays"></div>' : ''),
+    sub: `${R.html || ''}<div class="rew vrew">${cnt(ICON.gold(26), R.gold, 0)}${cnt(ICON.food(26), R.food, 1)}${cnt(ICON.gem(26), R.gems, 2)}${R.ess ? `<span class="vr" style="--d:.6s"><em class="xpb ess">✦</em><b data-to="${R.ess}">0</b></span>` : ''}${R.xp ? `<span class="vr" style="--d:.75s"><em class="xpb">XP</em><b data-to="${R.xp}">0</b></span>` : ''}</div>`,
+    actions: [{ label: 'Continuer', cls: ok ? 'orange' : 'soft', value: 1 }], closable: false, onOpen: m => ok && winAnim(m) });
+  $('#battle').className = 'battle'; $('#battle').innerHTML = ''; $('#battle').style.transformOrigin = ''; window.__inBattle = 0; playMusic('island'); const d = onDone; B = null; d && d(r, R);
+}
 async function finish(r) {
-  if (B.over) return; B.over = true; const st = B.st, idx = B.stageIdx;
+  if (B.over) return; B.over = true; if (B.st.onEnd) return finishCustom(r); if (r === 'time') r = 'lose'; const st = B.st, idx = B.stageIdx;
   S.stats.battles++; playMusic(null);
   if (r === 'win') {
     S.stats.wins++; jingle('win'); buzz([30, 50, 30]);
@@ -352,7 +371,7 @@ async function finish(r) {
     const first = !S.stages[idx]; const prevStars = S.stages[idx] || 0; S.stages[idx] = Math.max(prevStars, stars);
     const gold = first ? st.gold : Math.round(st.gold * .4), food = first ? st.food : Math.round(st.food * .4), gems = first ? st.gems : (stars === 3 && prevStars < 3 ? Math.max(3, Math.round(st.gems / 3)) : stars === 3 ? 1 : 0);
     const xp = first ? 60 + idx * 15 : 20;
-    S.gold += gold; S.food += food; S.gems += gems; addXP(xp);
+    S.gold += gold; S.food += food; S.gems += gems; addXP(Math.round(xp * (S.pet === 'plume' ? 1.15 : 1)));
     let rune = null; if (first && st.rune) { rune = addRune(st.rune); }
     for (const u of B.E) S.seen[u.sp] = 1;
     if (st.boss) S.stats.bosses = (S.stats.bosses || 0) + (first ? 1 : 0);

@@ -1,7 +1,12 @@
 // DRACOLIA — écrans : île, couveuse, croisement, marché, album, carte de combat, fiches.
 import { DRAGON, DRAGONS, ELEMENTS, EL_KEYS, RARITY, SKILLS, HABITATS, HAB_MAX, habSlots, habCap, habUpCost, habMult, goldPerMin, feedCost, MAX_LVL, CROPS, EGG_SHOP, RUNES, RUNE_PRICE, STAGES, WEATHER, COMBOS, SECRETS, HYBRID_OF, breedOdds, rollBreed, DAILY, ULT_NAMES, xpNeed, VERSION, TALENT, TALENTS, CHAPTERS, BOSSES, DECOS, DECO_BONUS, SKINS, EXPANSIONS } from './data.js';
+import { accountHTML, bindAccount } from './cloud.js';
+import { setLang } from './i18n.js';
+import { enableNotif, planAll } from './notify.js';
+import { capLvl, canAscend, ascend, dupsOf, essValue } from './state.js';
+import { STAR_COST, capOf } from './data.js';
 import { S, D, emit, save, now, newDragon, habDragons, habRate, habGold, collect, touchHab, freeSlot, canLiveIn, autoPlace, feed, stats, power, sellValue, release, slots, decoCount, decoSlots, addRune, equipRune, eggLeft, speedCost, addEgg, hatch, dailyReady, claimDaily, fmtT, fmtN, addXP, reset } from './state.js';
-import { dragonSVG, eggSVG, habitatSVG, nestSVG, islandBG, elIcon, ICON, runeSVG, skillIcon, decoSVG, isletSVG } from './art.js';
+import { drawD, starChip, stageOf, STAGE_N, dragonSVG, eggSVG, habitatSVG, nestSVG, islandBG, elIcon, ICON, runeSVG, skillIcon, decoSVG, isletSVG } from './art.js';
 import { sfx, vol, applyVol, buzz } from './audio.js';
 import { $, h, sleep, toast, modal, sheet, fly, bump, confetti } from './ui.js';
 import { openBattle } from './battle.js';
@@ -39,7 +44,7 @@ export function renderIsland() {
     const H = S.habs[el]; const [x, y] = HAB_POS[el]; const ds = habDragons(el);
     html += `<div class="habw ${H.built ? '' : 'unbuilt'} ${el === 'foudre' || el === 'nature' ? 'rc' : ''}" data-el="${el}" style="left:${x}px;top:${y}px">
       <div class="habart sk-${skinOf(el)}">${habitatSVG(el, H.lvl, H.built)}${H.built && skinOf(el) !== 'classique' ? '<i class="skfx"></i>' : ''}</div>
-      ${H.built ? ds.map((d, i) => `<div class="idrg n${i}" data-uid="${d.uid}" style="--dl:${i * .4}s">${dragonSVG(d.sp, { flip: el === 'foudre' || el === 'nature' })}</div>`).join('') : `<div class="buildtag">${ICON.lock(16)} ${HABITATS[el].n}<br><b>${fmtN(HABITATS[el].build)}</b> ${ICON.gold(14)}</div>`}
+      ${H.built ? ds.map((d, i) => `<div class="idrg n${i}" data-uid="${d.uid}" style="--dl:${i * .4}s">${drawD(d, { flip: el === 'foudre' || el === 'nature' })}</div>`).join('') : `<div class="buildtag">${ICON.lock(16)} ${HABITATS[el].n}<br><b>${fmtN(HABITATS[el].build)}</b> ${ICON.gold(14)}</div>`}
       ${H.built ? `<div class="hlab">${HABITATS[el].n} <b>${H.lvl}</b></div><div class="bub hidden" data-el="${el}">${ICON.gold(26)}<b></b></div>` : ''}
     </div>`;
   }
@@ -98,7 +103,7 @@ function habSheet(el) {
 }
 function dCard(d, extra = '') {
   const sp = DRAGON[d.sp];
-  return `<div class="dcard" data-uid="${d.uid}"><div class="dc-art">${dragonSVG(d.sp)}</div><div class="dc-i"><b>${sp.n}</b><span>${elsHtml(sp.els, 16)} niv. ${d.lvl} ${RCH(sp.r)}</span><small>${d.hab ? HABITATS[d.hab].n : 'Réserve'} · ${fmtN(goldPerMin(d.sp, d.lvl))} ${ICON.gold(12)}/min</small></div>${extra}</div>`;
+  return `<div class="dcard" data-uid="${d.uid}"><div class="dc-art">${drawD(d)}</div><div class="dc-i"><b>${sp.n} ${starChip(d.star)}</b><span>${elsHtml(sp.els, 16)} niv. ${d.lvl} ${RCH(sp.r)}</span><small>${d.hab ? HABITATS[d.hab].n : 'Réserve'} · ${fmtN(goldPerMin(d.sp, d.lvl))} ${ICON.gold(12)}/min</small></div>${extra}</div>`;
 }
 
 // ================= Fiche dragon =================
@@ -106,19 +111,22 @@ export function dragonSheet(d) {
   if (!d) return; const sp = DRAGON[d.sp]; const s = stats(d); const fc = feedCost(d.lvl);
   const combos = COMBOS.filter(c => c.a === d.sp || c.b === d.sp);
   const inTeam = S.team.includes(d.uid);
-  const m = sheet(sp.n, `<div class="dsh r-${sp.r}"><div class="dsh-art ${sp.legend ? 'legend' : ''}">${dragonSVG(d.sp)}</div>
-   <div class="dsh-tags">${elsHtml(sp.els, 22)} ${RCH(sp.r)} <span class="lv">Niv. ${d.lvl}/${MAX_LVL}</span></div>
+  const m = sheet(sp.n, `<div class="dsh r-${sp.r}"><div class="dsh-art ${sp.legend ? 'legend' : ''}">${drawD(d)}</div>
+   <div class="dsh-tags">${elsHtml(sp.els, 22)} ${RCH(sp.r)} <span class="lv">Niv. ${d.lvl}/${capLvl(d)}</span> <span class="stg-t">${STAGE_N[stageOf(d.lvl)]}</span>${starChip(d.star)}${d.chroma ? '<span class="chroma-t">✦ Chromatique</span>' : ''}</div>
+   <div class="evo">${[1, 7, 15].map((l, i) => `<div class="evs ${stageOf(d.lvl) === i ? 'on' : stageOf(d.lvl) > i ? 'done' : ''}"><div class="evs-a">${dragonSVG(d.sp, { lvl: l, chroma: d.chroma })}</div><small>${STAGE_N[i]} · niv. ${l}</small></div>`).join('<i class="evarr">›</i>')}</div>
    <p class="lore">${sp.lore}</p>
    ${TALENT[d.sp] ? `<div class="talent"><span class="tal-i">✦</span><div><b>Talent : ${TALENTS[TALENT[d.sp]].n}</b><small>${TALENTS[TALENT[d.sp]].d}</small></div></div>` : ''}
    <div class="statg"><div><small>PV</small><b>${s.hp}</b></div><div><small>ATQ</small><b>${s.atk}</b></div><div><small>DÉF</small><b>${s.def}</b></div><div><small>VIT</small><b>${s.spd}</b></div><div><small>Or/min</small><b>${fmtN(goldPerMin(d.sp, d.lvl))}</b></div><div><small>Puissance</small><b>${power(d)}</b></div></div>
-   <button class="btn orange big" id="dFeed" ${d.lvl >= MAX_LVL || S.food < fc ? 'disabled' : ''}>${d.lvl >= MAX_LVL ? 'Niveau max' : `Nourrir · ${fmtN(fc)} ${ICON.food(18)}`}</button>
+   ${d.lvl >= capLvl(d) && (d.star || 0) < 3 ? `<button class="btn gold big" id="dAsc">${ICON.star(20)} Élever à ${(d.star || 0) + 1}★</button>` : `<button class="btn orange big" id="dFeed" ${d.lvl >= capLvl(d) || S.food < fc ? 'disabled' : ''}>${d.lvl >= capLvl(d) ? 'Niveau max · 3★' : `Nourrir · ${fmtN(fc)} ${ICON.food(18)}`}</button>`}
+   ${(d.star || 0) < 3 ? `<p class="muted c small">Au niveau ${capLvl(d)}, élève-le à ${(d.star || 0) + 1}★ : plus de PV, d'attaque, de défense, et niveau max ${capOf((d.star || 0) + 1)}.</p>` : ''}
    <h3>Runes</h3><div class="runes">${[0, 1].map(i => { const r = d.runes[i] && S.runes.find(x => x.id === d.runes[i]); return `<button class="rslot" data-slot="${i}">${r ? runeSVG(RUNES[r.k], 40) + `<span>${RUNES[r.k].n}</span>` : '<i>+</i><span>Emplacement libre</span>'}</button>`; }).join('')}</div>
    <h3>Attaques</h3><div class="sklist">${sp.sk.map(id => { const k = SKILLS[id]; return `<div class="skl">${skillIcon(id, k.el, 34)}<div><b>${k.n}</b> <em>${k.cost ? k.cost + ' ⚡' : 'gratuit'}</em><br><small>${k.pow ? 'Puissance ' + k.pow + ' · ' : ''}${k.d}</small></div></div>`; }).join('')}
    <div class="skl ult">${ICON.star(26)}<div><b>Ultime : ${ULT_NAMES[d.sp]}</b><br><small>Se déclenche quand la jauge dorée est pleine.</small></div></div></div>
    ${combos.length ? `<h3>Duos</h3>${combos.map(c => { const o = c.a === d.sp ? c.b : c.a; return `<div class="skl duo"><div class="mini-d">${S.owned[o] ? dragonSVG(o) : `<div class="sil">${dragonSVG(o)}</div>`}</div><div><b>${c.n}</b> avec ${S.owned[o] ? DRAGON[o].n : '???'}<br><small>${c.cost} ⚡ · ${c.pow ? 'Puissance ' + c.pow : 'Soutien'}</small></div></div>`; }).join('')}` : ''}
    <div class="row2"><button class="btn ${inTeam ? 'soft' : 'blue'}" id="dTeam">${inTeam ? 'Retirer de l\'équipe' : 'Mettre dans l\'équipe'}</button><button class="btn soft" id="dMove">Changer d'habitat</button></div>
    <button class="btn red ghost" id="dSell">Libérer · +${fmtN(sellValue(d))} ${ICON.gold(16)}</button></div>`);
-  m.querySelector('#dFeed').onclick = () => { if (feed(d)) { sfx.level(); const a = m.querySelector('.dsh-art'); a.classList.remove('grow'); void a.offsetWidth; a.classList.add('grow'); emit('feed'); setTimeout(() => { m.remove(); dragonSheet(d); }, 380); } else sfx.error(); };
+  const asc = m.querySelector('#dAsc'); if (asc) asc.onclick = () => ascendModal(d, () => { m.remove(); dragonSheet(d); });
+  const fb = m.querySelector('#dFeed'); if (fb) fb.onclick = () => { const st0 = stageOf(d.lvl); if (feed(d)) { if (stageOf(d.lvl) !== st0) { emit('feed'); m.remove(); return evolveAnim(d).then(() => dragonSheet(d)); } sfx.level(); const a = m.querySelector('.dsh-art'); a.classList.remove('grow'); void a.offsetWidth; a.classList.add('grow'); emit('feed'); setTimeout(() => { m.remove(); dragonSheet(d); }, 380); } else sfx.error(); };
   m.querySelector('#dTeam').onclick = () => { if (inTeam) S.team = S.team.filter(u => u !== d.uid); else { if (S.reserve === d.uid) S.reserve = null; if (S.team.length >= 3) S.team.shift(); S.team.push(d.uid); } sfx.tap(); emit('team'); m.remove(); dragonSheet(d); };
   m.querySelector('#dMove').onclick = async () => {
     const opts = EL_KEYS.filter(el => canLiveIn(d.sp, el) && S.habs[el].built);
@@ -129,7 +137,7 @@ export function dragonSheet(d) {
   m.querySelector('#dSell').onclick = async () => {
     if (S.dragons.length <= 1) { sfx.error(); return toast('Impossible : c\'est ton dernier dragon !'); }
     const same = S.dragons.filter(x => x.sp === d.sp).length; const warn = [inTeam || S.reserve === d.uid ? 'Il sera retiré de ton équipe.' : '', d.runes.some(Boolean) ? 'Ses runes reviendront dans ton inventaire.' : '', same === 1 ? 'C\'est ton seul ' + sp.n + ' (il restera dans l\'Album).' : '', sp.legend ? '<b>Attention : dragon légendaire !</b>' : ''].filter(Boolean).join('<br>');
-    const ok = await modal({ title: `Libérer ${sp.n} ?`, art: `<div class="sp-art">${dragonSVG(d.sp)}</div>`, sub: `<p>Il retournera vivre en liberté sur l'archipel. Tu recevras <b>${fmtN(sellValue(d))}</b> ${ICON.gold(16)}.</p>${warn ? `<p class="muted">${warn}</p>` : ''}`, actions: [{ label: 'Libérer', cls: 'red', value: 1 }, { label: 'Garder', cls: 'soft', value: 0 }] });
+    const ok = await modal({ title: `Libérer ${sp.n} ?`, art: `<div class="sp-art">${drawD(d)}</div>`, sub: `<p>Il retournera vivre en liberté sur l'archipel. Tu recevras <b>${fmtN(sellValue(d))}</b> ${ICON.gold(16)}.</p>${warn ? `<p class="muted">${warn}</p>` : ''}`, actions: [{ label: 'Libérer', cls: 'red', value: 1 }, { label: 'Garder', cls: 'soft', value: 0 }] });
     if (!ok) return; const v = release(d); sfx.coins(); emit('hab'); m.remove(); toast(`${sp.n} est libre ! +${fmtN(v)} or`); if (window.__dragonsRefresh) window.__dragonsRefresh();
   };
 }
@@ -189,9 +197,9 @@ export function breedScreen() {
     }
     const [a, b] = bsel.map(u => u && D(u)); const odds = a && b ? breedOdds(a.sp, b.sp) : null;
     const dur = odds ? Math.max(30, Math.round(RARITY[DRAGON[odds[0].id].r].hatch * .25)) : 0;
-    L.innerHTML = `<div class="bstage"><button class="bped l pick ${a ? '' : 'nop'}" data-s="0"><img class="bpimg" src="img/ped/${a ? DRAGON[a.sp].els[0] : 'feu'}.webp" alt="">${a ? dragonSVG(a.sp) + `<span>${elsHtml(DRAGON[a.sp].els, 26)}</span>` : '<i>+</i><small>Choisir</small>'}</button>
+    L.innerHTML = `<div class="bstage"><button class="bped l pick ${a ? '' : 'nop'}" data-s="0"><img class="bpimg" src="img/ped/${a ? DRAGON[a.sp].els[0] : 'feu'}.webp" alt="">${a ? drawD(a) + `<span>${elsHtml(DRAGON[a.sp].els, 26)}</span>` : '<i>+</i><small>Choisir</small>'}</button>
       <div class="begg">${eggSVG(null)}<div class="swirl"></div></div>
-      <button class="bped r pick ${b ? '' : 'nop'}" data-s="1"><img class="bpimg" src="img/ped/${b ? DRAGON[b.sp].els[0] : 'eau'}.webp" alt="">${b ? dragonSVG(b.sp, { flip: true }) + `<span>${elsHtml(DRAGON[b.sp].els, 26)}</span>` : '<i>+</i><small>Choisir</small>'}</button></div>
+      <button class="bped r pick ${b ? '' : 'nop'}" data-s="1"><img class="bpimg" src="img/ped/${b ? DRAGON[b.sp].els[0] : 'eau'}.webp" alt="">${b ? drawD(b, { flip: true }) + `<span>${elsHtml(DRAGON[b.sp].els, 26)}</span>` : '<i>+</i><small>Choisir</small>'}</button></div>
       <div class="btimer">${odds ? '≈ ' + fmtT(dur) : '--:--'}</div>
       <button class="btn orange huge" id="brGo" ${odds ? '' : 'disabled'}>CROISER</button>
       <button class="btn soft friendb" id="brFriend">${ICON.friends(20)} Emprunter le dragon d'un ami <em>bientôt</em></button>
@@ -209,7 +217,7 @@ export function breedScreen() {
 async function pickBreeder(slot, done) {
   const other = bsel[1 - slot];
   const list = S.dragons.filter(d => d.uid !== other);
-  const v = await modal({ title: 'Choisir un parent', sub: `<div class="plist">${list.map(d => { const ok = d.lvl >= BREED_MIN; return `<button class="pl ${ok ? '' : 'off'}" data-u="${d.uid}"><div class="pl-a">${dragonSVG(d.sp)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 14)} niv. ${d.lvl}${ok ? '' : ` · niv. ${BREED_MIN} requis`}</small></button>`; }).join('')}</div>`,
+  const v = await modal({ title: 'Choisir un parent', sub: `<div class="plist">${list.map(d => { const ok = d.lvl >= BREED_MIN; return `<button class="pl ${ok ? '' : 'off'}" data-u="${d.uid}"><div class="pl-a">${drawD(d)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 14)} niv. ${d.lvl}${ok ? '' : ` · niv. ${BREED_MIN} requis`}</small></button>`; }).join('')}</div>`,
     actions: [], onOpen: (m, close) => m.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { if (b.classList.contains('off')) { sfx.error(); toast(`Nourris ce dragon jusqu'au niveau ${BREED_MIN} pour le croiser.`); return; } close(b.dataset.u); }) });
   if (!v) return; bsel[slot] = v; sfx.tap(); done();
 }
@@ -241,7 +249,7 @@ export function marketScreen(tab = 'hab') {
     if (tab === 'deco') { const inv = S.deco.inv; const placed = decoCount();
       L.innerHTML = `<p class="muted c">Chaque décoration posée sur l'île donne <b>+${DECO_BONUS * 100} % d'or</b> à tous les habitats (actuellement +${Math.round(placed * DECO_BONUS * 100)} %, ${placed}/${decoSlots()} emplacements).</p>`
         + `<div class="mrow exp"><div class="mr-a">${isletSVG('jardins', S.exp.jardins)}</div><div class="mr-i"><b>Extensions de l'île</b><small>Îlot des Jardins, Îlot du Sanctuaire…</small></div><button class="btn blue" id="mkExp">Voir</button></div>`
-        + DECOS.map(o => { const n = inv[o.id] || 0; const c = o.gems ? `${o.gems} ${ICON.gem(14)}` : `${fmtN(o.gold)} ${ICON.gold(14)}`; const can = o.gems ? S.gems >= o.gems : S.gold >= o.gold;
+        + DECOS.filter(o => !o.event || inv[o.id]).map(o => { const n = inv[o.id] || 0; if (o.event) return `<div class="mrow"><div class="mr-a">${decoSVG(o.id)}</div><div class="mr-i"><b>${o.n}</b><small>Événement · en réserve : ${n}</small></div><div class="mbtns"><button class="btn green mini" data-dp="${o.id}">Placer</button></div></div>`; const c = o.gems ? `${o.gems} ${ICON.gem(14)}` : `${fmtN(o.gold)} ${ICON.gold(14)}`; const can = o.gems ? S.gems >= o.gems : S.gold >= o.gold;
           return `<div class="mrow"><div class="mr-a">${decoSVG(o.id)}</div><div class="mr-i"><b>${o.n}</b><small>${n ? `En réserve : ${n}` : 'Décoration'} · +${DECO_BONUS * 100} % d'or</small></div><div class="mbtns">${n ? `<button class="btn green mini" data-dp="${o.id}">Placer</button>` : ''}<button class="btn orange" data-db="${o.id}" ${can ? '' : 'disabled'}>Acheter<small>${c}</small></button></div></div>`; }).join('');
       const ex = L.querySelector('#mkExp'); if (ex) ex.onclick = () => isletSheet('jardins');
       L.querySelectorAll('[data-db]').forEach(b => b.onclick = () => { const o = DECOS.find(x => x.id === b.dataset.db); if (o.gems ? S.gems < o.gems : S.gold < o.gold) return sfx.error(); if (o.gems) S.gems -= o.gems; else S.gold -= o.gold; EL_KEYS.forEach(touchHab);
@@ -301,8 +309,8 @@ async function prepBattle(i, mapSheet) {
     <h3>Ton équipe <small>(3 + 1 réserve · touche pour changer)</small></h3><div class="team" id="teamPick"></div>
     <div class="rew">Récompenses : ${ICON.gold(18)} ${s.gold} · ${ICON.food(18)} ${s.food} · ${ICON.gem(18)} ${s.gems}${s.rune ? ` · ${runeSVG(RUNES[s.rune], 18)} ${RUNES[s.rune].n}` : ''}</div>`,
     actions: [{ label: 'COMBATTRE !', cls: 'orange big', value: 1 }],
-    onOpen: (mm) => { const draw = () => { const t = mm.querySelector('#teamPick'); t.innerHTML = [0, 1, 2, 3].map(k => { const d = D(k === 3 ? S.reserve : S.team[k]); return `<button class="tm ${k === 3 ? 'res' : ''}" data-k="${k}">${k === 3 ? '<em class="rtag">Réserve</em>' : ''}${d ? `<div class="tm-a">${dragonSVG(d.sp)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 12)} niv. ${d.lvl}</small>` : '<i>+</i><small>Vide</small>'}</button>`; }).join('');
-      t.querySelectorAll('.tm').forEach(b => b.onclick = async () => { const k = +b.dataset.k; const v = await modal({ title: 'Choisir un dragon', sub: `<div class="plist">${S.dragons.slice().sort((a, b) => power(b) - power(a)).map(d => `<button class="pl ${S.team.includes(d.uid) || S.reserve === d.uid ? 'on' : ''}" data-u="${d.uid}"><div class="pl-a">${dragonSVG(d.sp)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 14)} niv. ${d.lvl} · ${power(d)}</small></button>`).join('')}</div>`, actions: [{ label: 'Retirer', cls: 'soft', value: 'x' }], onOpen: (m2, close) => m2.querySelectorAll('[data-u]').forEach(x => x.onclick = () => close(x.dataset.u)) });
+    onOpen: (mm) => { const draw = () => { const t = mm.querySelector('#teamPick'); t.innerHTML = [0, 1, 2, 3].map(k => { const d = D(k === 3 ? S.reserve : S.team[k]); return `<button class="tm ${k === 3 ? 'res' : ''}" data-k="${k}">${k === 3 ? '<em class="rtag">Réserve</em>' : ''}${d ? `<div class="tm-a">${drawD(d)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 12)} niv. ${d.lvl}</small>` : '<i>+</i><small>Vide</small>'}</button>`; }).join('');
+      t.querySelectorAll('.tm').forEach(b => b.onclick = async () => { const k = +b.dataset.k; const v = await modal({ title: 'Choisir un dragon', sub: `<div class="plist">${S.dragons.slice().sort((a, b) => power(b) - power(a)).map(d => `<button class="pl ${S.team.includes(d.uid) || S.reserve === d.uid ? 'on' : ''}" data-u="${d.uid}"><div class="pl-a">${drawD(d)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 14)} niv. ${d.lvl} · ${power(d)}</small></button>`).join('')}</div>`, actions: [{ label: 'Retirer', cls: 'soft', value: 'x' }], onOpen: (m2, close) => m2.querySelectorAll('[data-u]').forEach(x => x.onclick = () => close(x.dataset.u)) });
         if (!v) return;
         if (k === 3) { if (v === 'x') S.reserve = null; else { const j = S.team.indexOf(v); if (j >= 0) { S.team.splice(j, 1, ...(S.reserve ? [S.reserve] : [])); } S.reserve = v; } S.team = S.team.filter(Boolean).slice(0, 3); emit('team'); return draw(); }
         const team = S.team.slice(); if (v === 'x') team.splice(k, 1); else { if (S.reserve === v) S.reserve = team[k] || null; const j = team.indexOf(v); if (j >= 0) team.splice(j, 1, team[k]); team[k] = v; } S.team = team.filter(Boolean).slice(0, 3); emit('team'); draw(); }); }; draw(); } });
@@ -337,11 +345,14 @@ export function settingsScreen(checkUpdates) {
     <div class="vols"><label>Musique<input type="range" min="0" max="100" value="${Math.round(vol().music * 100)}" id="vMus"></label><label>Effets<input type="range" min="0" max="100" value="${Math.round(vol().sfx * 100)}" id="vSfx"></label></div>
     <button class="btn soft big" id="stHap">Vibrations : ${S.haptic === false ? 'coupées' : 'activées'}</button>
     <button class="btn soft big" id="stCalm">Animations : ${S.calm ? 'réduites' : 'complètes'}</button>
+    <div class="row2 lang"><span>Langue</span><button class="btn ${(S.lang||'fr')==='fr'?'orange':'soft'} sm" id="stFR">Français</button><button class="btn ${S.lang==='en'?'orange':'soft'} sm" id="stEN">English</button></div>
+    <button class="btn soft big" id="stNot">Notifications : ${S.notif ? 'activées' : 'coupées'}</button>
+    <h3>Compte</h3>${accountHTML()}
     <button class="btn blue big" id="stUpd">Vérifier les mises à jour</button>
     <button class="btn soft big" id="stHelp">Comment jouer</button>
     <button class="btn soft big" id="stTuto">Revoir le tutoriel avec Lumo</button>
     <div class="kv"><span>Dragons</span><b>${S.dragons.length}</b></div><div class="kv"><span>Combats gagnés</span><b>${S.stats.wins}/${S.stats.battles}</b></div><div class="kv"><span>Croisements</span><b>${S.stats.bred}</b></div><div class="kv"><span>Éclosions</span><b>${S.stats.hatched}</b></div>
-    <p class="muted c">Dracolia ${VERSION} · Flanix Games<br>Jeu 100 % gratuit, sans achat. Les gemmes se gagnent en jouant.<br>Dragons illustrés (art original), décors, musique et sons générés en code · police Fredoka (OFL).</p>
+    <p class="muted c">Dracolia ${VERSION} · Flanix Games<br>Jeu 100 % gratuit, sans achat. Les gemmes se gagnent en jouant.<br>Dragons illustrés (art original) · musiques et sons CC0 d'OpenGameArt et Kenney (voir CREDITS.md) · police Fredoka (OFL).</p>
     <button class="btn red" id="stReset">Effacer ma partie</button></div>`);
   m.querySelector('#stSound').onclick = () => { S.sound = !S.sound; applyVol(); emit('sound'); m.remove(); settingsScreen(checkUpdates); };
   m.querySelector('#vMus').oninput = e => { vol().music = e.target.value / 100; applyVol(); }; m.querySelector('#vMus').onchange = () => save();
@@ -349,6 +360,10 @@ export function settingsScreen(checkUpdates) {
   m.querySelector('#stHap').onclick = () => { S.haptic = S.haptic === false; save(); buzz(30); m.remove(); settingsScreen(checkUpdates); };
   m.querySelector('#stCalm').onclick = () => { S.calm = !S.calm; document.body.classList.toggle('calm', !!S.calm); save(); m.remove(); settingsScreen(checkUpdates); };
   m.querySelector('#stUpd').onclick = () => checkUpdates({ manual: true });
+  bindAccount(m);
+  m.querySelector('#stFR').onclick = () => { setLang('fr'); m.remove(); settingsScreen(checkUpdates); };
+  m.querySelector('#stEN').onclick = () => { setLang('en'); m.remove(); settingsScreen(checkUpdates); };
+  m.querySelector('#stNot').onclick = async () => { const ok = await enableNotif(!S.notif); if (S.notif && !ok) toast('Autorise les notifications dans les réglages de ton appareil.'); if (S.notif) planAll(); save(); m.remove(); settingsScreen(checkUpdates); };
   m.querySelector('#stHelp').onclick = () => howTo();
   m.querySelector('#stTuto').onclick = async () => { m.remove(); const t = await import('./tutorial.js'); S.tu = 0; t.startTutorial(); };
   m.querySelector('#stReset').onclick = async () => { if (await modal({ title: 'Tout effacer ?', sub: 'Ta progression sera perdue définitivement.', actions: [{ label: 'Effacer', cls: 'red', value: 1 }, { label: 'Annuler', cls: 'soft', value: 0 }] })) { reset(); location.reload(); } };
@@ -366,7 +381,7 @@ export function howTo() {
 let dsOpt = { sort: 'power', el: 'all', r: 'all' };
 export function dragonsScreen() {
   const m = sheet(`Mes dragons <small class="stc">${S.dragons.length}</small>`, `<div class="dfil">
-    <div class="chips" id="dsSort">${[['power', 'Puissance'], ['lvl', 'Niveau'], ['r', 'Rareté'], ['el', 'Élément'], ['new', 'Récents']].map(([k, n]) => `<button class="chip ${dsOpt.sort === k ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')}</div>
+    <div class="chips" id="dsSort">${[['power', 'Puissance'], ['star', 'Étoiles'], ['lvl', 'Niveau'], ['r', 'Rareté'], ['el', 'Élément'], ['new', 'Récents']].map(([k, n]) => `<button class="chip ${dsOpt.sort === k ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')}</div>
     <div class="chips" id="dsEl"><button class="chip ${dsOpt.el === 'all' ? 'on' : ''}" data-k="all">Tous</button>${EL_KEYS.map(e => `<button class="chip ic ${dsOpt.el === e ? 'on' : ''}" data-k="${e}">${elIcon(e, 18)}</button>`).join('')}
     <select id="dsR"><option value="all">Toutes raretés</option>${Object.entries(RARITY).map(([k, r]) => `<option value="${k}" ${dsOpt.r === k ? 'selected' : ''}>${r.n}</option>`).join('')}</select></div></div>
     <div class="dgrid" id="dsL"></div>`, 'dragons');
@@ -374,14 +389,15 @@ export function dragonsScreen() {
   const draw = () => {
     const L = m.querySelector('#dsL'); if (!L) return;
     let list = S.dragons.filter(d => (dsOpt.el === 'all' || DRAGON[d.sp].els.includes(dsOpt.el)) && (dsOpt.r === 'all' || DRAGON[d.sp].r === dsOpt.r));
-    const f = { power: (a, b) => power(b) - power(a), lvl: (a, b) => b.lvl - a.lvl || power(b) - power(a), r: (a, b) => RO[DRAGON[b.sp].r] - RO[DRAGON[a.sp].r] || b.lvl - a.lvl, el: (a, b) => EL_KEYS.indexOf(DRAGON[a.sp].els[0]) - EL_KEYS.indexOf(DRAGON[b.sp].els[0]) || b.lvl - a.lvl, new: (a, b) => (b.born || 0) - (a.born || 0) }[dsOpt.sort];
+    const f = { star: (a, b) => (b.star || 0) - (a.star || 0) || b.lvl - a.lvl, power: (a, b) => power(b) - power(a), lvl: (a, b) => b.lvl - a.lvl || power(b) - power(a), r: (a, b) => RO[DRAGON[b.sp].r] - RO[DRAGON[a.sp].r] || b.lvl - a.lvl, el: (a, b) => EL_KEYS.indexOf(DRAGON[a.sp].els[0]) - EL_KEYS.indexOf(DRAGON[b.sp].els[0]) || b.lvl - a.lvl, new: (a, b) => (b.born || 0) - (a.born || 0) }[dsOpt.sort];
     list.sort(f);
     L.innerHTML = list.map(d => { const sp = DRAGON[d.sp]; const fc = feedCost(d.lvl); const tm = S.team.includes(d.uid) ? 'Équipe' : S.reserve === d.uid ? 'Réserve' : '';
       return `<div class="dg r-${sp.r}" data-uid="${d.uid}">${tm ? `<span class="dg-tag ${tm === 'Réserve' ? 'res' : ''}">${tm}</span>` : ''}<span class="dg-r">${d.runes.filter(Boolean).length ? '◆'.repeat(d.runes.filter(Boolean).length) : ''}</span>
-      <div class="dg-a">${dragonSVG(d.sp)}</div><b>${sp.n}</b><small>${elsHtml(sp.els, 13)} niv. ${d.lvl} · ⚔ ${power(d)}</small>
-      <div class="dg-b"><button class="btn mini green" data-f="${d.uid}" ${d.lvl >= MAX_LVL || S.food < fc ? 'disabled' : ''}>${d.lvl >= MAX_LVL ? 'Max' : `+1 · ${fmtN(fc)}${ICON.food(12)}`}</button><button class="btn mini ${tm === 'Équipe' ? 'soft' : 'blue'}" data-t="${d.uid}">${tm === 'Équipe' ? '−' : '+'}⚔</button></div></div>`; }).join('') || '<p class="muted c">Aucun dragon avec ces filtres.</p>';
+      <div class="dg-a">${drawD(d)}</div>${starChip(d.star, 'dgs')}<b>${sp.n}${d.chroma ? ' <i class="chm">✦</i>' : ''}</b><small>${elsHtml(sp.els, 13)} niv. ${d.lvl} · ⚔ ${power(d)}</small>
+      <div class="dg-b">${d.lvl >= capLvl(d) && (d.star || 0) < 3 ? `<button class="btn mini gold" data-a="${d.uid}">★ ${(d.star || 0) + 1}</button>` : `<button class="btn mini green" data-f="${d.uid}" ${d.lvl >= capLvl(d) || S.food < fc ? 'disabled' : ''}>${d.lvl >= capLvl(d) ? 'Max' : `+1 · ${fmtN(fc)}${ICON.food(12)}`}</button>`}<button class="btn mini ${tm === 'Équipe' ? 'soft' : 'blue'}" data-t="${d.uid}">${tm === 'Équipe' ? '−' : '+'}⚔</button></div></div>`; }).join('') || '<p class="muted c">Aucun dragon avec ces filtres.</p>';
     L.querySelectorAll('.dg').forEach(c => c.onclick = e => { if (e.target.closest('button')) return; sfx.tap(); dragonSheet(D(c.dataset.uid)); });
-    L.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const d = D(b.dataset.f); if (feed(d)) { sfx.level(); emit('feed'); draw(); const c = L.querySelector(`.dg[data-uid="${d.uid}"]`); if (c) { c.classList.add('grow'); } } else sfx.error(); });
+    L.querySelectorAll('[data-a]').forEach(b => b.onclick = () => ascendModal(D(b.dataset.a), draw));
+    L.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const d = D(b.dataset.f); const s0 = stageOf(d.lvl); if (feed(d)) { if (stageOf(d.lvl) !== s0) evolveAnim(d); sfx.level(); emit('feed'); draw(); const c = L.querySelector(`.dg[data-uid="${d.uid}"]`); if (c) { c.classList.add('grow'); } } else sfx.error(); });
     L.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const u = b.dataset.t; if (S.team.includes(u)) S.team = S.team.filter(x => x !== u); else { if (S.reserve === u) S.reserve = null; if (S.team.length >= 3) { toast('Équipe pleine (3) : le plus ancien est retiré.'); S.team.shift(); } S.team.push(u); } sfx.tap(); emit('team'); draw(); });
   };
   m.querySelectorAll('#dsSort .chip').forEach(c => c.onclick = () => { dsOpt.sort = c.dataset.k; m.querySelectorAll('#dsSort .chip').forEach(x => x.classList.toggle('on', x === c)); sfx.tap(); draw(); });
@@ -439,4 +455,23 @@ export async function isletSheet(k) {
   S.gold -= E.gold; if (E.gems) S.gems -= E.gems; S.exp[k] = 1; EL_KEYS.forEach(touchHab);
   if (k === 'jardins') S.farm.push(null, null);
   addXP(80); sfx.level(); buzz([30, 40, 30]); confetti(60); emit('hab'); toast(`${E.n} construit !`);
+}
+
+// ================= v0.5 : évolution et étoiles =================
+export async function evolveAnim(d) {
+  const sp = DRAGON[d.sp]; const st = stageOf(d.lvl); sfx.legend(); buzz([30, 60, 90]);
+  const ov = h(`<div class="evolve"><div class="ev-rays"></div><div class="ev-old">${dragonSVG(d.sp, { lvl: st === 2 ? 7 : 1, chroma: d.chroma })}</div><div class="ev-new">${drawD(d)}</div><div class="ev-t"><small>ÉVOLUTION !</small><b>${sp.n} devient ${STAGE_N[st].toLowerCase()} !</b><em>Stats +3 % · nouvelle apparence</em></div></div>`);
+  document.body.append(ov); confetti(50); await sleep(2600); ov.classList.add('out'); await sleep(300); ov.remove(); toast(`${sp.n} a évolué : ${STAGE_N[st]} !`);
+}
+export async function ascendModal(d, done) {
+  const sp = DRAGON[d.sp]; const st = d.star || 0; const v = canAscend(d); const c = STAR_COST[st + 1]; if (!c) return;
+  const dups = dupsOf(d); const before = stats(d); const after = stats({ ...d, star: st + 1 });
+  const why = { ess: 'Pas assez d\'essence ✦ (libère des dragons, grimpe la Tour, fais le Donjon).', gold: 'Pas assez d\'or.', dup: `Il faut un autre ${sp.n} (hors équipe) à sacrifier.`, lvl: `Monte-le d'abord au niveau ${capLvl(d)}.` }[v.why] || '';
+  const ok = await modal({ title: `Élever ${sp.n} à ${st + 1}★`, cls: 'ascm', art: `<div class="asc-art">${drawD({ ...d, star: st + 1 })}</div>`,
+    sub: `<div class="ascst"><div><small>PV</small><b>${before.hp} → <em>${after.hp}</em></b></div><div><small>ATQ</small><b>${before.atk} → <em>${after.atk}</em></b></div><div><small>DÉF</small><b>${before.def} → <em>${after.def}</em></b></div><div><small>VIT</small><b>${before.spd} → <em>${after.spd}</em></b></div><div><small>Niv. max</small><b>${capOf(st)} → <em>${capOf(st + 1)}</em></b></div><div><small>Aura</small><b><em>${['', 'Bronze', 'Argent', 'Or'][st + 1]}</em></b></div></div>
+    <div class="asccost"><span class="${S.ess >= c.ess ? 'ok' : 'no'}">✦ ${c.ess} essence <small>(${fmtN(S.ess)})</small></span><span class="${S.gold >= c.gold ? 'ok' : 'no'}">${ICON.gold(16)} ${fmtN(c.gold)}</span>${c.dup ? `<span class="${dups.length ? 'ok' : 'no'}">1 autre ${sp.n} <small>(${dups.length} dispo)</small></span>` : ''}</div>${why ? `<p class="muted c">${why}</p>` : ''}`,
+    actions: [{ label: `Élever · ${st + 1}★`, cls: 'gold', value: 1, disabled: !v.ok }, { label: 'Plus tard', cls: 'soft', value: 0 }] });
+  if (!ok || !ascend(d)) return; emit('hab');
+  const ov = h(`<div class="evolve asc s${d.star}"><div class="ev-rays"></div><div class="ev-new">${drawD(d)}</div><div class="ev-t"><small>ASCENSION !</small><b>${sp.n} ${'★'.repeat(d.star)}</b><em>Aura ${['', 'de bronze', 'd\'argent', 'd\'or'][d.star]} · stats en hausse · niv. max ${capLvl(d)}</em></div></div>`);
+  sfx.legend(); buzz([40, 60, 120]); document.body.append(ov); confetti(70, d.star === 3 ? ['#FFD23F', '#FFF6C4', '#FFB300'] : d.star === 2 ? ['#FFFFFF', '#C8D4E8', '#9AA8C0'] : ['#E8A060', '#A0522D', '#FFD0A0']); await sleep(2600); ov.classList.add('out'); await sleep(300); ov.remove(); done && done();
 }

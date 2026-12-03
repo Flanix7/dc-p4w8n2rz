@@ -1,5 +1,5 @@
 // DRACOLIA — données du jeu (dragons, compétences, croisements, combats, économie).
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 export const ELEMENTS = {
   feu:    { n: 'Feu',    c: '#FF6A2B', d: '#B8260E', l: '#FFC46B' },
@@ -165,9 +165,12 @@ export const DRAGONS = [
   { id: 'prismael', n: 'Prismaël', r: 'legendaire', els: ['feu', 'eau'], st: [410, 76, 50, 17], sk: ['griffe', 'prisme', 'jetglace', 'statique'], lore: 'Son corps de cristal mélange le feu et l\'eau en arcs-en-ciel.', legend: true,
     look: { c1: '#FF8A5A', c2: '#5AC8FF', c3: '#FFFFFF', c4: '#FFE0F8', crown: true } },
 ];
+// v0.5 : dragon d'événement de Noël (ne se croise pas, s'obtient avec les flocons de l'événement)
+DRAGONS.push({ id: 'givrenoel', n: 'Givrenoël', r: 'epique', els: ['eau', 'nature'], event: 1, st: [330, 58, 44, 17], sk: ['morsure', 'givrelame', 'racines', 'source'], lore: 'Né sous la première neige de décembre, il porte une écharpe tricotée et une lanterne au bout de la queue pour guider les dragons perdus.',
+  look: { c1: '#EAF4FF', c2: '#7FA8D8', c3: '#FFFFFF', c4: '#D8303A', horn: 1, wing: 1, spikes: 3, deco: 'eau' } });
 export const DRAGON = Object.fromEntries(DRAGONS.map(d => [d.id, d]));
 export const ULT_OF = d => ULTS[d.els[0]];
-export const ULT_NAMES = { braisillon: 'Étincelle géante', pyrocorne: 'Météore infernal', gouttelin: 'Grande vague', marevoile: 'Tsunami glacial', etincelle: 'Foudre en boule', voltigrif: 'Jugement céleste', feuillu: 'Cœur de la forêt', sylvecorne: 'Racines millénaires', vaporis: 'Geyser géant', fulgurain: 'Volcan d\'orage', cendrelis: 'Phénix des bois', tempetin: 'Œil du cyclone', marecor: 'Marée verte', tempelierre: 'Forêt foudroyée', solarion: 'Supernova', abyssor: 'Abysse éternel', aurelia: 'Aurore boréale', eternyx: 'Pluie d\'étoiles', magmaroc: 'Cœur de magma', givrelune: 'Nuit de givre', nimbrel: 'Super-cellule', floracine: 'Printemps éternel', thermalis: 'Geyser sacré', brasevolt: 'Fournaise d\'orage', automnelle: 'Tempête de feuilles', voltameduse: 'Méduse géante', lotalis: 'Lotus millénaire', ronceclair: 'Ronces de foudre', gaiadra: 'Forêt originelle', celestys: 'Pluie de comètes', prismael: 'Arc-en-ciel absolu' };
+export const ULT_NAMES = { givrenoel: 'Nuit de neige étoilée', braisillon: 'Étincelle géante', pyrocorne: 'Météore infernal', gouttelin: 'Grande vague', marevoile: 'Tsunami glacial', etincelle: 'Foudre en boule', voltigrif: 'Jugement céleste', feuillu: 'Cœur de la forêt', sylvecorne: 'Racines millénaires', vaporis: 'Geyser géant', fulgurain: 'Volcan d\'orage', cendrelis: 'Phénix des bois', tempetin: 'Œil du cyclone', marecor: 'Marée verte', tempelierre: 'Forêt foudroyée', solarion: 'Supernova', abyssor: 'Abysse éternel', aurelia: 'Aurore boréale', eternyx: 'Pluie d\'étoiles', magmaroc: 'Cœur de magma', givrelune: 'Nuit de givre', nimbrel: 'Super-cellule', floracine: 'Printemps éternel', thermalis: 'Geyser sacré', brasevolt: 'Fournaise d\'orage', automnelle: 'Tempête de feuilles', voltameduse: 'Méduse géante', lotalis: 'Lotus millénaire', ronceclair: 'Ronces de foudre', gaiadra: 'Forêt originelle', celestys: 'Pluie de comètes', prismael: 'Arc-en-ciel absolu' };
 
 // ---------- Croisement ----------
 export const HYBRID_OF = { 'eau|feu': ['vaporis', 'thermalis'], 'feu|foudre': ['fulgurain', 'brasevolt'], 'feu|nature': ['cendrelis', 'automnelle'], 'eau|foudre': ['tempetin', 'voltameduse'], 'eau|nature': ['marecor', 'lotalis'], 'foudre|nature': ['tempelierre', 'ronceclair'] };
@@ -229,7 +232,7 @@ export const TALENTS = {
   chasseur:{ n: 'Chasseur', d: '+20 % de dégâts sur les cibles sous 50 % de PV.' },
   elementaire: { n: 'Maître élémentaire', d: '+10 % de dégâts avec ses propres éléments.' },
 };
-export const TALENT = { braisillon: 'flamme', pyrocorne: 'rage', gouttelin: 'soigneur', marevoile: 'givre', etincelle: 'vif', voltigrif: 'statik', feuillu: 'seve', sylvecorne: 'ecaille',
+export const TALENT = { givrenoel: 'soigneur', braisillon: 'flamme', pyrocorne: 'rage', gouttelin: 'soigneur', marevoile: 'givre', etincelle: 'vif', voltigrif: 'statik', feuillu: 'seve', sylvecorne: 'ecaille',
   vaporis: 'elementaire', fulgurain: 'sang', cendrelis: 'seve', tempetin: 'energie', marecor: 'toxine', tempelierre: 'epines',
   solarion: 'etoile', abyssor: 'givre', aurelia: 'soigneur', eternyx: 'sang',
   magmaroc: 'epines', givrelune: 'givre', nimbrel: 'vif', floracine: 'soigneur', thermalis: 'ecaille', brasevolt: 'rage', automnelle: 'flamme', voltameduse: 'statik', lotalis: 'seve', ronceclair: 'chasseur',
@@ -326,6 +329,12 @@ export const habUpCost = l => [0, 350, 900, 2000, 4200][l];
 export const habMult = l => 1 + .15 * (l - 1);
 export const goldPerMin = (sp, lvl) => RARITY[DRAGON[sp].r].gold * (1 + .18 * (lvl - 1));
 export const MAX_LVL = 20;
+// v0.5 : étoiles — au niveau max, un dragon peut s'élever à 1★, 2★ puis 3★ (niveau max +5 à chaque étoile)
+export const capOf = star => MAX_LVL + 5 * (star || 0);
+export const STAR_MULT = [1, 1.15, 1.32, 1.52]; // PV et attaque
+export const STAR_DEF = [1, 1.08, 1.17, 1.27];
+export const STAR_COST = [null, { ess: 30, gold: 5000, dup: 0 }, { ess: 70, gold: 15000, dup: 1 }, { ess: 150, gold: 40000, dup: 1 }];
+export const ESS_OF = { commun: 2, rare: 5, epique: 10, legendaire: 25 };
 export const feedCost = lvl => Math.round(18 * Math.pow(lvl, 1.55));
 export const CROPS = [
   { id: 'baies', n: 'Baies sucrées', t: 30, cost: 25, food: 60 },
@@ -346,6 +355,7 @@ export const DECOS = [
   { id: 'fontaine', n: 'Fontaine', gold: 1500 }, { id: 'arche', n: 'Arche fleurie', gold: 2000 },
   { id: 'totem', n: 'Totem des éléments', gold: 2500 }, { id: 'statue', n: 'Statue de dragon', gold: 3000 },
   { id: 'cristal', n: 'Cristal chantant', gems: 25 }, { id: 'oeufor', n: 'Œuf doré géant', gems: 40 },
+  { id: 'sapin', n: 'Sapin enneigé', event: 1 }, { id: 'bonhomme', n: 'Bonhomme de neige', event: 1 }, { id: 'trophee', n: 'Trophée de la Tour', event: 1 },
 ];
 export const DECO_BONUS = .02;
 export const SKINS = [

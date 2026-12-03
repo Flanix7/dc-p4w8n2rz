@@ -1,4 +1,4 @@
-// DRACOLIA — sons générés en code (WebAudio), aucun fichier audio.
+// DRACOLIA — sons : échantillons libres CC0 (web/snd, voir CREDITS.md) + sons générés en code (WebAudio) en secours.
 // Bus : master (coupure) → effets (volume effets) / musique (volume musique, voir music.js).
 import { S } from './state.js';
 let ctx, master, sfxBus, musBus, rev;
@@ -20,6 +20,13 @@ export function A() {
 }
 export function applyVol() { if (!ctx) return; const v = vol(); master.gain.value = S.sound ? 1 : 0; sfxBus.gain.value = v.sfx; musBus.gain.value = v.music * .55; }
 export const buses = () => ({ ctx: A(), mus: musBus, rev });
+// --- échantillons (chargés à la demande, décodés une fois) ---
+const BUF = {}, LOAD = {};
+export function loadSnd(n) { if (BUF[n]) return Promise.resolve(BUF[n]); if (LOAD[n]) return LOAD[n]; const c = A(); if (!c || typeof fetch === 'undefined') return Promise.resolve(null);
+  LOAD[n] = fetch('snd/' + n + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((res, rej) => c.decodeAudioData(a, res, rej))).then(b => (BUF[n] = b)).catch(() => null); return LOAD[n]; }
+export const sndBuf = n => BUF[n];
+function smp(n, v = .8, rate = 1, dest) { const c = A(); if (!c || !S.sound) return true; const b = BUF[n]; if (!b) { loadSnd(n); return false; }
+  const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; const g = c.createGain(); g.gain.value = v; s.connect(g).connect(dest || sfxBus); s.start(); return true; }
 addEventListener('pointerdown', () => A(), { once: true });
 if (typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
 function tone(f, d = .12, type = 'sine', v = .18, t0 = 0, slide = 0, dest) {
@@ -64,6 +71,12 @@ export const sfx = {
   boss: () => { tone(55, 1.4, 'sawtooth', .18, 0, .9); tone(82, 1.4, 'square', .08, .05, .9); noise(1.2, .15, 0, 80, 800); },
   pop: () => tone(880, .08, 'sine', .1, 0, 1.8),
 };
+// échantillons CC0 : remplacent (ou complètent, 'mix') les sons générés dès qu'ils sont chargés
+const SMP = { tap: ['click', .5], coins: ['coins', .8], coin: ['coin', .7], hit: [['hit', 'swing', 'swing2'], .7, 1], crit: ['slash', .9, 1], ult: [['roar1', 'roar2', 'roar3'], .9, 1], boss: ['bossroar', 1, 1], hatch: [['cute1', 'cute2'], .8, 1], whoosh: ['swing2', .5], heal: ['magic', .45, 1], shield: ['spell', .35, 1], level: ['eat', .5, 1] };
+for (const [k, [n, v, mix]] of Object.entries(SMP)) { const f = sfx[k]; sfx[k] = (...a) => { const nn = Array.isArray(n) ? n[Math.floor(Math.random() * n.length)] : n; const ok = smp(nn, v, .94 + Math.random() * .12); if (!ok || mix) return f(...a); }; }
+sfx.roar = () => smp(['roar1', 'roar2', 'roar3', 'cute1', 'cute2'][Math.floor(Math.random() * 5)], .7, 1.05 + Math.random() * .2) || sfx.pop();
+sfx.page = () => smp('page', .5) || sfx.tap();
+if (typeof addEventListener !== 'undefined') addEventListener('pointerdown', () => { const all = new Set(); Object.values(SMP).forEach(([n]) => [].concat(n).forEach(x => all.add(x))); ['page', 'tab', 'win'].forEach(x => all.add(x)); all.forEach(loadSnd); }, { once: true });
 // vibrations associées à certains sons (Android)
 const HAP = { coins: 15, buy: 12, error: [20, 30, 20], hatch: [30, 50, 80], legend: [50, 50, 100, 50, 150], level: [20, 40, 20], breed: 25, quest: [15, 30, 15] };
 for (const [k, p] of Object.entries(HAP)) { const f = sfx[k]; sfx[k] = (...a) => { buzz(p); return f(...a); }; }

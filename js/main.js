@@ -9,6 +9,11 @@ import { startTutorial } from './tutorial.js';
 import { DRAGONS } from './data.js';
 import { $, toast, modal } from './ui.js';
 import { xpNeed } from './data.js';
+import { hubScreen, hubBadge } from './hub.js';
+import { HUBI } from './kit.js';
+import { avatarSVG, profileScreen, loginTick, storyCheck, renderWeather, checkTitles, worldsScreen, WORLDS } from './extras.js';
+import { planAll } from './notify.js';
+import { applyLang } from './i18n.js';
 
 const NAV = {
   market: `<svg viewBox="0 0 48 48"><path d="M8 20h32v20H8z" fill="#FFF3DD" stroke="#5A3410" stroke-width="2.5"/><path d="M6 10h36l3 10H3z" fill="#FF4A4A" stroke="#5A1010" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 10 10 20M20 10l-1 10M28 10l1 10M36 10l2 10" stroke="#fff" stroke-width="4"/><path d="M3 20c0 4 7 4 7 0 0 4 7 4 7 0 0 4 7 4 7 0 0 4 7 4 7 0 0 4 7 4 7 0 0 4 7 4 7 0" fill="#FF4A4A" stroke="#5A1010" stroke-width="2"/><rect x="18" y="27" width="12" height="13" fill="#3BA3FF" stroke="#123E7A" stroke-width="2"/></svg>`,
@@ -25,6 +30,7 @@ function badges() {
   $('#marketDot').classList.toggle('hidden', !S.farm.some(f => f && f.end <= t));
   $('#breedDot').classList.toggle('hidden', !(S.breed && S.breed.end <= t));
   $('#hatchDot').classList.toggle('hidden', !S.eggs.some(e => eggLeft(e) <= 0));
+  const hd = $('#hubDot'); if (hd) hd.classList.toggle('hidden', !hubBadge());
   const q = claimableCount(); const b = $('#btnQuests'); let i = b.querySelector('.nbadge'); if (!i) { i = document.createElement('i'); i.className = 'nbadge'; b.append(i); } i.textContent = q; i.classList.toggle('hidden', !q);
 }
 // écran de chargement : précharge les images (barre + astuces), 0,9 s minimum, 7 s maximum
@@ -49,6 +55,10 @@ function boot() {
   $('#btnFriends').onclick = () => { sfx.tap(); friendsScreen(); };
   $('#btnSound').onclick = () => { S.sound = !S.sound; applyVol(); emit('sound'); sfx.tap(); };
   $('#btnGear').onclick = () => { sfx.tap(); settingsScreen(checkUpdates); };
+  $('#btnHub').querySelector('.fab-i').innerHTML = HUBI.worlds; $('#btnHub').onclick = () => { sfx.tap(); hubScreen(); };
+  const avc = () => { $('#avChip').innerHTML = avatarSVG(S.av, 34); }; avc(); $('#avChip').onclick = () => { sfx.tap(); profileScreen(); };
+  onChange(w => { if (w === 'av') avc(); if (w === 'battle') { setTimeout(() => storyCheck(), 400); checkTitles(); } if (['egg', 'breed', 'exp', 'hatch'].includes(w)) planAll(); if (w === 'daily' || w === 'gems' || w === 'gold') loginTick(); });
+  const wl = () => { for (const [k, W] of Object.entries(WORLDS)) if (S.lvl >= W.lvl && !S.worlds[k]) { S.worlds[k] = 1; toast(`Nouveau monde débloqué : <b>${W.n}</b> ! (Aventures › Mondes)`, 4000); } };
   $('#lvlB').onclick = () => toast(`Niveau ${S.lvl} · ${S.xp}/${xpNeed(S.lvl)} XP<br>Chaque niveau donne 5 gemmes.`);
   onChange(w => { renderHUD(); if (['hab', 'hatch', 'breed', 'feed', 'egg', 'team', 'battle'].includes(w)) renderIsland(); });
   const fit = () => { const k = Math.max(innerWidth / 390, innerHeight / 844); $('#isl').style.transform = `translate(-50%,-50%) scale(${k})`; };
@@ -57,11 +67,13 @@ function boot() {
   let lastLvl = S.lvl;
   onChange(() => badges()); badges();
   setInterval(() => { tickIsland(); badges(); if (S.lvl !== lastLvl) { lastLvl = S.lvl; sfx.level(); toast(`Niveau ${S.lvl} ! +5 gemmes`); } renderHUD(); }, 1000);
+  setInterval(() => { renderWeather(); wl(); loginTick(); }, 30000); renderWeather();
   loading().then(async () => { $('#splash').classList.add('out'); setTimeout(() => $('#splash').remove(), 600);
-    window.__afterTuto = () => setTimeout(() => dailyScreen(true), 600);
+    window.__afterTuto = () => setTimeout(async () => { await dailyScreen(true); loginTick(); storyCheck(); }, 600);
     if (S.tu < 99) { S.tuto = 1; startTutorial(); return; }
-    await dailyScreen(true);
+    await dailyScreen(true); loginTick(); wl(); await storyCheck(); planAll();
   });
+  applyLang();
   registerSW(); if (isApp) setTimeout(() => checkUpdates(), 2500);
   window.__dr = { S, emit, renderIsland };
 }
