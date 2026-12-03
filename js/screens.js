@@ -1,10 +1,11 @@
 // DRACOLIA — écrans : île, couveuse, croisement, marché, album, carte de combat, fiches.
 import { DRAGON, DRAGONS, ELEMENTS, EL_KEYS, RARITY, SKILLS, HABITATS, HAB_MAX, habSlots, habCap, habUpCost, habMult, goldPerMin, feedCost, MAX_LVL, CROPS, EGG_SHOP, RUNES, RUNE_PRICE, STAGES, WEATHER, COMBOS, SECRETS, HYBRID_OF, breedOdds, rollBreed, DAILY, ULT_NAMES, xpNeed, VERSION, TALENT, TALENTS, CHAPTERS, BOSSES } from './data.js';
-import { S, D, emit, save, now, newDragon, habDragons, habRate, habGold, collect, touchHab, freeSlot, canLiveIn, autoPlace, feed, stats, power, addRune, equipRune, eggLeft, speedCost, addEgg, hatch, dailyReady, claimDaily, fmtT, fmtN, addXP, reset } from './state.js';
+import { S, D, emit, save, now, newDragon, habDragons, habRate, habGold, collect, touchHab, freeSlot, canLiveIn, autoPlace, feed, stats, power, sellValue, release, addRune, equipRune, eggLeft, speedCost, addEgg, hatch, dailyReady, claimDaily, fmtT, fmtN, addXP, reset } from './state.js';
 import { dragonSVG, eggSVG, habitatSVG, nestSVG, islandBG, elIcon, ICON, runeSVG, skillIcon } from './art.js';
 import { sfx, vol, applyVol, buzz } from './audio.js';
 import { $, h, sleep, toast, modal, sheet, fly, bump, confetti } from './ui.js';
 import { openBattle } from './battle.js';
+import { ensure as qEnsure, defD, defW, rewardOf, claim as qClaim, ACH, achTier, achClaimable, claimAch, claimableCount, track, weekId } from './quests.js';
 import { FRIENDS_ENABLED, socialInfo, demoFriends } from './social.js';
 
 const RCH = r => `<span class="rch r-${r}">${RARITY[r].n}</span>`;
@@ -101,7 +102,8 @@ export function dragonSheet(d) {
    <h3>Attaques</h3><div class="sklist">${sp.sk.map(id => { const k = SKILLS[id]; return `<div class="skl">${skillIcon(id, k.el, 34)}<div><b>${k.n}</b> <em>${k.cost ? k.cost + ' ⚡' : 'gratuit'}</em><br><small>${k.pow ? 'Puissance ' + k.pow + ' · ' : ''}${k.d}</small></div></div>`; }).join('')}
    <div class="skl ult">${ICON.star(26)}<div><b>Ultime : ${ULT_NAMES[d.sp]}</b><br><small>Se déclenche quand la jauge dorée est pleine.</small></div></div></div>
    ${combos.length ? `<h3>Duos</h3>${combos.map(c => { const o = c.a === d.sp ? c.b : c.a; return `<div class="skl duo"><div class="mini-d">${S.owned[o] ? dragonSVG(o) : `<div class="sil">${dragonSVG(o)}</div>`}</div><div><b>${c.n}</b> avec ${S.owned[o] ? DRAGON[o].n : '???'}<br><small>${c.cost} ⚡ · ${c.pow ? 'Puissance ' + c.pow : 'Soutien'}</small></div></div>`; }).join('')}` : ''}
-   <div class="row2"><button class="btn ${inTeam ? 'soft' : 'blue'}" id="dTeam">${inTeam ? 'Retirer de l\'équipe' : 'Mettre dans l\'équipe'}</button><button class="btn soft" id="dMove">Changer d'habitat</button></div></div>`);
+   <div class="row2"><button class="btn ${inTeam ? 'soft' : 'blue'}" id="dTeam">${inTeam ? 'Retirer de l\'équipe' : 'Mettre dans l\'équipe'}</button><button class="btn soft" id="dMove">Changer d'habitat</button></div>
+   <button class="btn red ghost" id="dSell">Libérer · +${fmtN(sellValue(d))} ${ICON.gold(16)}</button></div>`);
   m.querySelector('#dFeed').onclick = () => { if (feed(d)) { sfx.level(); const a = m.querySelector('.dsh-art'); a.classList.remove('grow'); void a.offsetWidth; a.classList.add('grow'); emit('feed'); setTimeout(() => { m.remove(); dragonSheet(d); }, 380); } else sfx.error(); };
   m.querySelector('#dTeam').onclick = () => { if (inTeam) S.team = S.team.filter(u => u !== d.uid); else { if (S.reserve === d.uid) S.reserve = null; if (S.team.length >= 3) S.team.shift(); S.team.push(d.uid); } sfx.tap(); emit('team'); m.remove(); dragonSheet(d); };
   m.querySelector('#dMove').onclick = async () => {
@@ -110,6 +112,12 @@ export function dragonSheet(d) {
     if (!v) return; if (d.hab) touchHab(d.hab); if (v === 'res') d.hab = null; else { touchHab(v); d.hab = v; } emit('hab'); m.remove(); dragonSheet(d);
   };
   m.querySelectorAll('.rslot').forEach(b => b.onclick = () => runePicker(d, +b.dataset.slot, () => { m.remove(); dragonSheet(d); }));
+  m.querySelector('#dSell').onclick = async () => {
+    if (S.dragons.length <= 1) { sfx.error(); return toast('Impossible : c\'est ton dernier dragon !'); }
+    const same = S.dragons.filter(x => x.sp === d.sp).length; const warn = [inTeam || S.reserve === d.uid ? 'Il sera retiré de ton équipe.' : '', d.runes.some(Boolean) ? 'Ses runes reviendront dans ton inventaire.' : '', same === 1 ? 'C\'est ton seul ' + sp.n + ' (il restera dans l\'Album).' : '', sp.legend ? '<b>Attention : dragon légendaire !</b>' : ''].filter(Boolean).join('<br>');
+    const ok = await modal({ title: `Libérer ${sp.n} ?`, art: `<div class="sp-art">${dragonSVG(d.sp)}</div>`, sub: `<p>Il retournera vivre en liberté sur l'archipel. Tu recevras <b>${fmtN(sellValue(d))}</b> ${ICON.gold(16)}.</p>${warn ? `<p class="muted">${warn}</p>` : ''}`, actions: [{ label: 'Libérer', cls: 'red', value: 1 }, { label: 'Garder', cls: 'soft', value: 0 }] });
+    if (!ok) return; const v = release(d); sfx.coins(); emit('hab'); m.remove(); toast(`${sp.n} est libre ! +${fmtN(v)} or`); if (window.__dragonsRefresh) window.__dragonsRefresh();
+  };
 }
 async function runePicker(d, slot, done) {
   const free = S.runes.filter(r => !r.on || r.on === d.uid);
@@ -176,7 +184,7 @@ export function breedScreen() {
     L.querySelector('#brFriend').onclick = () => friendsScreen();
     L.querySelector('#brGo').onclick = () => {
       if (!a || !b) return; const res = rollBreed(a.sp, b.sp); const d2 = Math.max(30, Math.round(RARITY[DRAGON[res].r].hatch * .25));
-      S.breed = { par: [a.sp, b.sp], res, start: now(), end: now() + d2 * 1000 }; bsel = [null, null]; addXP(15); sfx.breed(); emit('breed');
+      S.breed = { par: [a.sp, b.sp], res, start: now(), end: now() + d2 * 1000 }; bsel = [null, null]; addXP(15); track('breed'); sfx.breed(); emit('breed');
       const e = L.querySelector('.begg'); e.classList.add('pulse'); setTimeout(draw, 700);
     };
   };
@@ -216,7 +224,7 @@ export function marketScreen(tab = 'hab') {
     if (tab === 'rune') L.innerHTML = `<p class="muted c">Chaque dragon a 2 emplacements de rune (ouvre sa fiche pour les équiper).</p>` + Object.entries(RUNES).map(([k, r]) => `<div class="mrow"><div class="mr-a rune">${runeSVG(r, 46)}</div><div class="mr-i"><b>${r.n}</b><small>${r.d} · possédées : ${S.runes.filter(x => x.k === k).length}</small></div><button class="btn orange" data-rn="${k}" ${S.gold < RUNE_PRICE[k] ? 'disabled' : ''}>Acheter<small>${fmtN(RUNE_PRICE[k])} ${ICON.gold(14)}</small></button></div>`).join('');
     L.querySelectorAll('[data-hb]').forEach(b => b.onclick = () => { const el = b.dataset.hb; if (!S.habs[el].built) { m.remove(); buildHab(el); } else { m.remove(); habSheet(el); } });
     L.querySelectorAll('[data-pl]').forEach(b => b.onclick = () => { const [i, c] = b.dataset.pl.split(':'); const C = CROPS.find(x => x.id === c); if (S.gold < C.cost) return sfx.error(); S.gold -= C.cost; S.farm[+i] = { c, end: now() + C.t * 1000 }; sfx.buy(); emit('farm'); draw(); });
-    L.querySelectorAll('[data-hv]').forEach(b => b.onclick = () => { const i = +b.dataset.hv; const C = CROPS.find(x => x.id === S.farm[i].c); S.food += C.food; S.farm[i] = null; addXP(3); sfx.coins(); fly(b, '#foodPill', ICON.food(20), 5); setTimeout(() => bump('#foodPill'), 600); emit('farm'); draw(); });
+    L.querySelectorAll('[data-hv]').forEach(b => b.onclick = () => { const i = +b.dataset.hv; const C = CROPS.find(x => x.id === S.farm[i].c); S.food += C.food; S.farm[i] = null; addXP(3); track('farm'); sfx.coins(); fly(b, '#foodPill', ICON.food(20), 5); setTimeout(() => bump('#foodPill'), 600); emit('farm'); draw(); });
     L.querySelectorAll('[data-eg]').forEach(b => b.onclick = () => { const o = EGG_SHOP.find(x => x.sp === b.dataset.eg); if (S.gold < o.cost) return sfx.error(); if (S.eggs.length >= S.hatchSlots) { sfx.error(); return toast('La couveuse est pleine.'); } S.gold -= o.cost; addEgg(o.sp); sfx.buy(); emit('egg'); toast('Œuf ajouté à la couveuse !'); draw(); });
     L.querySelectorAll('[data-rn]').forEach(b => b.onclick = () => { const k = b.dataset.rn; if (S.gold < RUNE_PRICE[k]) return sfx.error(); S.gold -= RUNE_PRICE[k]; addRune(k); sfx.buy(); emit('rune'); toast(`${RUNES[k].n} achetée ! Équipe-la depuis la fiche d'un dragon.`); draw(); });
   };
@@ -233,8 +241,7 @@ export function albumScreen(tab = 'album') {
     L.innerHTML = `<div class="agrid">${DRAGONS.map(d => { const own = S.owned[d.id], seen = S.seen[d.id]; return `<button class="acard r-${d.r} ${own ? 'own' : seen ? 'seen' : 'unk'}" data-id="${d.id}"><div class="aa ${own ? '' : 'sil'}">${dragonSVG(d.id)}</div><b>${own || seen ? d.n : '???'}</b><span>${own || seen ? elsHtml(d.els, 14) : '<i class="q">?</i>'}</span></button>`; }).join('')}</div>`;
     L.querySelectorAll('.acard').forEach(c => c.onclick = () => speciesModal(c.dataset.id));
   } else if (tab === 'mine') {
-    L.innerHTML = `<div class="dlist">${S.dragons.slice().sort((a, b) => power(b) - power(a)).map(d => dCard(d, S.team.includes(d.uid) ? '<span class="teamtag">Équipe</span>' : '')).join('')}</div>`;
-    L.querySelectorAll('.dcard').forEach(c => c.onclick = () => dragonSheet(D(c.dataset.uid)));
+    m.remove(); return dragonsScreen();
   } else {
     const pairs = Object.entries(HYBRID_OF);
     L.innerHTML = `<p class="muted c">Chaque mélange de deux éléments donne une chance d'obtenir un hybride. Les combos secrets restent cachés tant que tu ne les as pas trouvés.</p><div class="ctab">${pairs.map(([k, ids]) => { const [x, y] = k.split('|'); return `<div class="crow">${elIcon(x, 26)}<b>+</b>${elIcon(y, 26)}<b>=</b>${ids.map(id => { const own = S.owned[id]; return `<div class="cr-one"><div class="cr-a ${own ? '' : 'sil'}">${dragonSVG(id)}</div><span>${own ? DRAGON[id].n : '???'}</span></div>`; }).join('<b class="ou">ou</b>')}</div>`; }).join('')}
@@ -245,7 +252,7 @@ function speciesModal(id) {
   const d = DRAGON[id]; const own = S.owned[id], seen = S.seen[id];
   const hint = (() => { const sec = SECRETS.find(s => s.res === id); if (sec) return 'Indice : ' + sec.hint; const hy = Object.entries(HYBRID_OF).find(([, v]) => v.includes(id)); if (hy) return 'Indice : croise un dragon ' + hy[0].split('|').map(e => ELEMENTS[e].n).join(' et un dragon ') + '.'; if (d.r === 'epique') return 'Indice : croise deux dragons ' + ELEMENTS[d.els[0]].n + ' rares (ou mieux).'; return 'Indice : croise deux dragons ' + ELEMENTS[d.els[0]].n + ', ou trouve son œuf au Marché.'; })();
   modal({ title: own || seen ? d.n : '???', art: `<div class="sp-art ${own ? '' : 'sil'}">${dragonSVG(id)}</div>`,
-    sub: own || seen ? `<div>${elsHtml(d.els, 22)} ${RCH(d.r)}</div><p>${d.lore}</p><p class="muted">PV ${d.st[0]} · ATQ ${d.st[1]} · DÉF ${d.st[2]} · VIT ${d.st[3]} (niv. 1)</p>${TALENT[id] ? `<p><b>✦ ${TALENTS[TALENT[id]].n}</b> : ${TALENTS[TALENT[id]].d}</p>` : ''}${own ? `<p>Tu en as ${own}.</p>` : `<p class="muted">${hint}</p>`}` : `<p>Pas encore découvert.</p><p class="muted">${hint}</p>`, actions: [{ label: 'Fermer', cls: 'soft', value: 1 }] });
+    sub: own || seen ? `<div>${elsHtml(d.els, 22)} ${RCH(d.r)}</div><p>${d.lore}</p><p class="muted">PV ${d.st[0]} · ATQ ${d.st[1]} · DÉF ${d.st[2]} · VIT ${d.st[3]} (niv. 1)</p>${TALENT[id] ? `<p><b>✦ ${TALENTS[TALENT[id]].n}</b> : ${TALENTS[TALENT[id]].d}</p>` : ''}${own ? `<p>Tu en as ${S.dragons.filter(x => x.sp === id).length}.</p>` : `<p class="muted">${hint}</p>`}` : `<p>Pas encore découvert.</p><p class="muted">${hint}</p>`, actions: [{ label: 'Fermer', cls: 'soft', value: 1 }] });
 }
 
 // ================= Combat : carte =================
@@ -326,3 +333,56 @@ export function howTo() {
    <p>${elIcon('feu', 16)}+${elIcon('eau', 16)} Le <b>croisement</b> mélange deux dragons (niv. ${BREED_MIN}+) : hybrides et légendaires secrets.</p>
    <p>${ICON.star(18)} <b>Combat</b> : 30 étapes et 3 boss, en 3 contre 3 (+1 réserve). Gagne de l'or, des gemmes et des runes.</p></div>`, actions: [{ label: 'C\'est parti !', cls: 'orange big', value: 1 }] });
 }
+
+// ================= Mes dragons (gestion) =================
+let dsOpt = { sort: 'power', el: 'all', r: 'all' };
+export function dragonsScreen() {
+  const m = sheet(`Mes dragons <small class="stc">${S.dragons.length}</small>`, `<div class="dfil">
+    <div class="chips" id="dsSort">${[['power', 'Puissance'], ['lvl', 'Niveau'], ['r', 'Rareté'], ['el', 'Élément'], ['new', 'Récents']].map(([k, n]) => `<button class="chip ${dsOpt.sort === k ? 'on' : ''}" data-k="${k}">${n}</button>`).join('')}</div>
+    <div class="chips" id="dsEl"><button class="chip ${dsOpt.el === 'all' ? 'on' : ''}" data-k="all">Tous</button>${EL_KEYS.map(e => `<button class="chip ic ${dsOpt.el === e ? 'on' : ''}" data-k="${e}">${elIcon(e, 18)}</button>`).join('')}
+    <select id="dsR"><option value="all">Toutes raretés</option>${Object.entries(RARITY).map(([k, r]) => `<option value="${k}" ${dsOpt.r === k ? 'selected' : ''}>${r.n}</option>`).join('')}</select></div></div>
+    <div class="dgrid" id="dsL"></div>`, 'dragons');
+  const RO = { commun: 0, rare: 1, epique: 2, legendaire: 3 };
+  const draw = () => {
+    const L = m.querySelector('#dsL'); if (!L) return;
+    let list = S.dragons.filter(d => (dsOpt.el === 'all' || DRAGON[d.sp].els.includes(dsOpt.el)) && (dsOpt.r === 'all' || DRAGON[d.sp].r === dsOpt.r));
+    const f = { power: (a, b) => power(b) - power(a), lvl: (a, b) => b.lvl - a.lvl || power(b) - power(a), r: (a, b) => RO[DRAGON[b.sp].r] - RO[DRAGON[a.sp].r] || b.lvl - a.lvl, el: (a, b) => EL_KEYS.indexOf(DRAGON[a.sp].els[0]) - EL_KEYS.indexOf(DRAGON[b.sp].els[0]) || b.lvl - a.lvl, new: (a, b) => (b.born || 0) - (a.born || 0) }[dsOpt.sort];
+    list.sort(f);
+    L.innerHTML = list.map(d => { const sp = DRAGON[d.sp]; const fc = feedCost(d.lvl); const tm = S.team.includes(d.uid) ? 'Équipe' : S.reserve === d.uid ? 'Réserve' : '';
+      return `<div class="dg r-${sp.r}" data-uid="${d.uid}">${tm ? `<span class="dg-tag ${tm === 'Réserve' ? 'res' : ''}">${tm}</span>` : ''}<span class="dg-r">${d.runes.filter(Boolean).length ? '◆'.repeat(d.runes.filter(Boolean).length) : ''}</span>
+      <div class="dg-a">${dragonSVG(d.sp)}</div><b>${sp.n}</b><small>${elsHtml(sp.els, 13)} niv. ${d.lvl} · ⚔ ${power(d)}</small>
+      <div class="dg-b"><button class="btn mini green" data-f="${d.uid}" ${d.lvl >= MAX_LVL || S.food < fc ? 'disabled' : ''}>${d.lvl >= MAX_LVL ? 'Max' : `+1 · ${fmtN(fc)}${ICON.food(12)}`}</button><button class="btn mini ${tm === 'Équipe' ? 'soft' : 'blue'}" data-t="${d.uid}">${tm === 'Équipe' ? '−' : '+'}⚔</button></div></div>`; }).join('') || '<p class="muted c">Aucun dragon avec ces filtres.</p>';
+    L.querySelectorAll('.dg').forEach(c => c.onclick = e => { if (e.target.closest('button')) return; sfx.tap(); dragonSheet(D(c.dataset.uid)); });
+    L.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { const d = D(b.dataset.f); if (feed(d)) { sfx.level(); emit('feed'); draw(); const c = L.querySelector(`.dg[data-uid="${d.uid}"]`); if (c) { c.classList.add('grow'); } } else sfx.error(); });
+    L.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const u = b.dataset.t; if (S.team.includes(u)) S.team = S.team.filter(x => x !== u); else { if (S.reserve === u) S.reserve = null; if (S.team.length >= 3) { toast('Équipe pleine (3) : le plus ancien est retiré.'); S.team.shift(); } S.team.push(u); } sfx.tap(); emit('team'); draw(); });
+  };
+  m.querySelectorAll('#dsSort .chip').forEach(c => c.onclick = () => { dsOpt.sort = c.dataset.k; m.querySelectorAll('#dsSort .chip').forEach(x => x.classList.toggle('on', x === c)); sfx.tap(); draw(); });
+  m.querySelectorAll('#dsEl .chip').forEach(c => c.onclick = () => { dsOpt.el = c.dataset.k; m.querySelectorAll('#dsEl .chip').forEach(x => x.classList.toggle('on', x === c)); sfx.tap(); draw(); });
+  m.querySelector('#dsR').onchange = e => { dsOpt.r = e.target.value; draw(); };
+  window.__dragonsRefresh = () => { if (document.body.contains(m)) { m.querySelector('.sh-h h2').innerHTML = `Mes dragons <small class="stc">${S.dragons.length}</small>`; draw(); } };
+  draw();
+}
+
+// ================= Quêtes =================
+export function questsScreen(tab = 'd') {
+  const Q = qEnsure();
+  const cnt = k => k === 'd' ? Q.daily.filter(q => !q.c && q.n >= defD(q).g).length : k === 'w' ? Q.weekly.filter(q => !q.c && q.n >= defW(q).g).length : ACH.filter(achClaimable).length;
+  const m = sheet('Quêtes', `<div class="tabs">${[['d', 'Du jour'], ['w', 'Semaine'], ['a', 'Succès']].map(([k, n]) => `<button class="tab ${k === tab ? 'on' : ''}" data-t="${k}">${n}${cnt(k) ? `<i class="tdot">${cnt(k)}</i>` : ''}</button>`).join('')}</div><div id="qL"></div>`, 'quests');
+  m.querySelectorAll('.tab').forEach(t => t.onclick = () => { m.remove(); questsScreen(t.dataset.t); });
+  const L = m.querySelector('#qL');
+  const rw = r => [r.gold ? `${ICON.gold(16)} ${fmtN(r.gold)}` : '', r.food ? `${ICON.food(16)} ${fmtN(r.food)}` : '', r.gems ? `${ICON.gem(16)} ${r.gems}` : ''].filter(Boolean).join(' ');
+  const left = () => { const d = new Date(); const e = tab === 'd' ? new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) : (() => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + (7 - ((d.getDay() + 6) % 7))); return x; })(); return fmtT((e - d) / 1000); };
+  if (tab !== 'a') {
+    const list = tab === 'd' ? Q.daily : Q.weekly, def = tab === 'd' ? defD : defW;
+    L.innerHTML = `<p class="muted c">${ICON.clock(14)} Nouvelles quêtes dans <b>${left()}</b> · récompenses ×${(1 + S.lvl * .15).toFixed(2).replace('.', ',')} (niveau ${S.lvl})</p>` + list.map((q, i) => { const D0 = def(q); const p = Math.min(1, q.n / D0.g); const ok = p >= 1;
+      return `<div class="qrow ${q.c ? 'claimed' : ok ? 'ready' : ''}"><div class="qi"><b>${D0.n.replace('{g}', fmtN(D0.g))}</b><div class="qbar"><i style="width:${p * 100}%"></i><span>${fmtN(q.n)} / ${fmtN(D0.g)}</span></div><small>${rw(rewardOf(D0.r))}</small></div>
+      ${q.c ? '<span class="qok">✔</span>' : `<button class="btn ${ok ? 'orange' : 'soft'} mini" data-c="${i}" ${ok ? '' : 'disabled'}>Réclamer</button>`}</div>`; }).join('');
+    L.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const r = qClaim(tab, +b.dataset.c); if (!r) return; sfx.quest(); buzz(25); fly(b, '#goldPill', ICON.gold(20), 5); if (r.gems) fly(b, '#gemPill', ICON.gem(20), 3); confetti(20); emit('quest'); m.remove(); questsScreen(tab); });
+  } else {
+    L.innerHTML = ACH.map(a => { const k = achTier(a); const max = k >= a.t.length; const goal = a.t[Math.min(k, a.t.length - 1)]; const v = a.v(); const ok = achClaimable(a);
+      return `<div class="qrow ach ${max ? 'claimed' : ok ? 'ready' : ''}"><div class="medal t${Math.min(k, 4)}">${ICON.star(26, k > 0)}<em>${k}/${a.t.length}</em></div><div class="qi"><b>${a.n}</b><small>${a.d.replace('{g}', fmtN(goal))}</small><div class="qbar"><i style="width:${Math.min(1, v / goal) * 100}%"></i><span>${fmtN(Math.min(v, goal))} / ${fmtN(goal)}</span></div></div>
+      ${max ? '<span class="qok">✔</span>' : `<button class="btn ${ok ? 'orange' : 'soft'} mini" data-a="${a.id}" ${ok ? '' : 'disabled'}>${ICON.gem(14)} ${a.gems[k]}</button>`}</div>`; }).join('');
+    L.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const r = claimAch(ACH.find(a => a.id === b.dataset.a)); if (!r) return; sfx.quest(); buzz(25); fly(b, '#gemPill', ICON.gem(20), 4); confetti(30); emit('quest'); toast(`Succès ! +${r.gems} gemmes, +${fmtN(r.gold)} or`); m.remove(); questsScreen('a'); });
+  }
+}
+export { claimableCount };

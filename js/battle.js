@@ -6,6 +6,7 @@ import { S, D, stats, addXP, addRune, emit } from './state.js';
 import { dragonSVG, elIcon, arenaBG, pedestal, ICON, runeSVG, skillIcon } from './art.js';
 import { sfx, elSfx, buzz } from './audio.js';
 import { playMusic, jingle } from './music.js';
+import { track } from './quests.js';
 import { modal, toast, $, h, sleep, confetti } from './ui.js';
 
 const EN_MAX = 10, EN_START = 3, EN_TURN = 2, EN_RECH = 3;
@@ -262,7 +263,7 @@ async function reserveAnim({ old, r }) {
 }
 async function doAct(u, a, target) { busy = true; pick = null; document.querySelectorAll('.tgt').forEach(e => e.classList.remove('tgt')); panel(); await run(u, a, target); }
 async function run(u, a, target) {
-  const res = act(B, u, a, target);
+  const res = act(B, u, a, target); if (u.side === 'p' && a === 'ult') track('ult');
   log(`<b>${u.n}</b> ${a === 'recharge' ? 'se recharge et se met en garde.' : `utilise <b>${res.sk.n}</b> !`}`);
   if (a === 'ult' || a === 'combo') await ultShow(u, res.sk, a === 'combo' ? comboFor(B, u)?.partner || null : null);
   const ue = unitEl(u); ue.classList.add('lunge-' + u.side); setTimeout(() => ue.classList.remove('lunge-' + u.side), 450);
@@ -355,7 +356,7 @@ async function finish(r) {
     let rune = null; if (first && st.rune) { rune = addRune(st.rune); }
     for (const u of B.E) S.seen[u.sp] = 1;
     if (st.boss) S.stats.bosses = (S.stats.bosses || 0) + (first ? 1 : 0);
-    emit('battle'); emit('win:' + idx + ':' + stars);
+    track('win'); if (stars === 3) track('stars3'); emit('battle');
     const cnt = (ic, v, k) => v ? `<span class="vr" style="--d:${k * .25}s">${ic}<b data-to="${v}">0</b></span>` : '';
     await modal({ title: st.boss && first ? 'Boss vaincu !' : 'Victoire !', cls: 'win vic', art: `<div class="vrays"></div><div class="stars seq">${[1, 2, 3].map(i => `<span class="vst ${i <= stars ? 'got' : ''}" data-i="${i}">${ICON.star(52, i <= stars)}</span>`).join('')}</div>`,
       sub: `<div class="srules"><span class="${stars >= 1 ? 'ok' : ''}">★ Victoire</span><span class="${stars >= 2 ? 'ok' : ''}">★★ 1 K.O. max</span><span class="${stars >= 3 ? 'ok' : ''}">★★★ aucun K.O.</span></div>

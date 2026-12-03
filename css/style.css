@@ -704,3 +704,38 @@ h3 small{font-weight:500;color:#9A7A50;font-size:12px}
 .vols label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:#5A3410}
 .vols input{flex:1;max-width:200px;accent-color:#FF8A1E;height:28px}
 .stars.seq{position:relative;z-index:1;min-height:70px;align-items:center}
+
+/* ===== v0.4 : quêtes, badges, Mes dragons ===== */
+#side2{position:absolute;left:10px;top:calc(var(--sat) + 70px);display:flex;gap:8px;z-index:10}
+.rb.qb{overflow:visible}
+.rb.qb > svg,.rb.qb > img{border-radius:50%}
+.nbadge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#FF3B3B;border:2px solid #fff;color:#fff;font-style:normal;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 4px;animation:pulse 1.4s infinite}
+.tdot{font-style:normal;background:#FF3B3B;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:4px}
+.qrow{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:10px 12px;margin:8px 0;border:2px solid #E8D4A8}
+.qrow.ready{border-color:#FF9A2E;background:linear-gradient(90deg,#FFF4D8,#fff);box-shadow:0 0 0 3px rgba(255,154,46,.25)}
+.qrow.claimed{opacity:.55}
+.qi{flex:1;min-width:0}.qi b{font-size:14px;color:#4A2A00;display:block}.qi small{display:flex;align-items:center;gap:4px;font-weight:500;color:#7A5A30;font-size:12px;margin-top:2px}
+.qbar{position:relative;height:16px;border-radius:8px;background:#EADFC8;overflow:hidden;margin-top:4px}
+.qbar i{display:block;height:100%;background:linear-gradient(90deg,#5BC94E,#9BE05A);border-radius:8px;transition:width .4s}
+.qbar span{position:absolute;inset:0;font-size:11px;display:flex;align-items:center;justify-content:center;color:#2A3A10}
+.qok{font-size:24px;color:#4CC94A}
+.medal{width:48px;height:48px;border-radius:50%;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#E8E8F0,#9A9AB0);border:2.5px solid #fff;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.medal em{font-style:normal;font-size:10px;color:#3A3A50;margin-top:-2px}
+.medal.t1{background:radial-gradient(circle at 35% 30%,#F0C8A0,#B0703A)}.medal.t2{background:radial-gradient(circle at 35% 30%,#F4F4FF,#A8B0C8)}.medal.t3{background:radial-gradient(circle at 35% 30%,#FFF0A0,#E0A010)}.medal.t4{background:radial-gradient(circle at 35% 30%,#E0F8FF,#5AB8F0)}
+.dfil{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{border:2px solid #D8B878;background:#FFF8E8;color:#6A4300;border-radius:16px;padding:4px 10px;font:inherit;font-size:13px}
+.chip.ic{padding:3px 6px;display:flex}
+.chip.on{background:#FF9A2E;color:#fff;border-color:#B05A00}
+.dfil select{font:inherit;font-size:13px;border:2px solid #D8B878;border-radius:16px;padding:4px 8px;background:#FFF8E8;color:#6A4300}
+.dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dg{position:relative;background:#fff;border-radius:14px;padding:6px 4px;display:flex;flex-direction:column;align-items:center;text-align:center;border:2.5px solid #E0C890;font-size:12px}
+.dg.r-rare{border-color:#7FC0FF}.dg.r-epique{border-color:#C890FF}.dg.r-legendaire{border-color:#FFB21E;background:linear-gradient(#FFF8E0,#fff)}
+.dg-a{width:84px;height:84px}.dg-a svg{width:100%;height:100%}
+.dg small{display:flex;align-items:center;gap:2px;font-weight:500;color:#7A5A30;font-size:10.5px;flex-wrap:wrap;justify-content:center}
+.dg-b{display:flex;gap:4px;margin-top:4px}.dg-b .btn{padding:3px 6px;font-size:11px;min-height:0}
+.dg-tag{position:absolute;top:4px;left:4px;background:#FF9A2E;color:#fff;font-size:9px;padding:1px 5px;border-radius:7px;z-index:1}.dg-tag.res{background:#3BA3FF}
+.dg-r{position:absolute;top:4px;right:6px;color:#B45CFF;font-size:10px}
+.dg.grow .dg-a{animation:grow .4s}
+.dg-a .drg *{animation:none!important}
+.btn.ghost{background:transparent!important;border:2px solid #D85050;color:#C03030;box-shadow:none;margin-top:10px;width:100%}

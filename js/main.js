@@ -1,7 +1,7 @@
 // DRACOLIA — démarrage.
 import { S, onChange, emit, eggLeft, save, now } from './state.js';
 import { ICON, eggSVG } from './art.js';
-import { renderHUD, renderIsland, tickIsland, marketScreen, breedScreen, hatcheryScreen, mapScreen, albumScreen, dailyScreen, friendsScreen, settingsScreen, howTo } from './screens.js';
+import { renderHUD, renderIsland, tickIsland, marketScreen, breedScreen, hatcheryScreen, mapScreen, albumScreen, dailyScreen, friendsScreen, settingsScreen, howTo, questsScreen, dragonsScreen, claimableCount } from './screens.js';
 import { registerSW, checkUpdates, isApp } from './update.js';
 import { sfx, applyVol } from './audio.js';
 import './music.js';
@@ -16,12 +16,25 @@ const NAV = {
   album: `<svg viewBox="0 0 48 48"><path d="M8 6h28a4 4 0 0 1 4 4v32H12a4 4 0 0 1-4-4z" fill="#C8322A" stroke="#5A0E0A" stroke-width="2.6"/><path d="M8 38a4 4 0 0 1 4-4h28" stroke="#5A0E0A" stroke-width="2.6" fill="#F4E2B0"/><rect x="15" y="12" width="18" height="12" rx="2" fill="#FFC83D" stroke="#6A4300" stroke-width="2"/><path d="M19 18h10" stroke="#6A4300" stroke-width="2"/></svg>`,
 };
 
+const QIC = `<svg viewBox="0 0 48 48" width="28" height="28"><path d="M12 6h22a4 4 0 0 1 4 4v30H16a4 4 0 0 1-4-4z" fill="#FFF3D0" stroke="#6A4300" stroke-width="2.6"/><path d="M8 10a4 4 0 0 1 8 0v26a4 4 0 0 0 4 4H12a4 4 0 0 1-4-4z" fill="#E8C878" stroke="#6A4300" stroke-width="2.6"/><path d="M20 16h12M20 23h12M20 30h8" stroke="#8A5A20" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="36" r="8" fill="#FFD23F" stroke="#6A4300" stroke-width="2.4"/><path d="m32.5 36 2.5 2.5 4.5-5" stroke="#6A4300" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`;
+const DIC = `<img src="img/dr/braisillon.webp" alt="" style="width:40px;height:40px;object-fit:contain;margin-top:4px">`;
+function badges() {
+  const t = now();
+  $('#marketDot').classList.toggle('hidden', !S.farm.some(f => f && f.end <= t));
+  $('#breedDot').classList.toggle('hidden', !(S.breed && S.breed.end <= t));
+  $('#hatchDot').classList.toggle('hidden', !S.eggs.some(e => eggLeft(e) <= 0));
+  const q = claimableCount(); const b = $('#btnQuests'); let i = b.querySelector('.nbadge'); if (!i) { i = document.createElement('i'); i.className = 'nbadge'; b.append(i); } i.textContent = q; i.classList.toggle('hidden', !q);
+}
 function boot() {
   document.body.classList.toggle("calm", !!S.calm);
   $('#icGold').innerHTML = ICON.gold(26); $('#icGem').innerHTML = ICON.gem(26); $('#icFood').innerHTML = ICON.food(26);
   $('#btnDaily').innerHTML = ICON.gift(26); $('#btnFriends').innerHTML = ICON.friends(26); $('#btnGear').innerHTML = ICON.gear(26);
   document.querySelectorAll('#nav button').forEach(b => { b.querySelector('.nb').innerHTML = NAV[b.dataset.n]; b.onclick = () => { sfx.tap(); ({ market: () => marketScreen(), breed: breedScreen, hatch: hatcheryScreen, battle: mapScreen, album: () => albumScreen() })[b.dataset.n](); }; });
   $('#btnDaily').onclick = () => { sfx.tap(); dailyScreen(false); };
+  $('#btnQuests').innerHTML = QIC; $('#btnDragons').innerHTML = DIC;
+  $('#btnQuests').onclick = () => { sfx.tap(); questsScreen(); };
+  $('#btnDragons').onclick = () => { sfx.tap(); dragonsScreen(); };
+  window.__questDone = n => { sfx.quest(); toast(`${ICON.star(18)} Quête terminée ! Récupère ta récompense dans Quêtes.`); badges(); };
   $('#btnFriends').onclick = () => { sfx.tap(); friendsScreen(); };
   $('#btnSound').onclick = () => { S.sound = !S.sound; applyVol(); emit('sound'); sfx.tap(); };
   $('#btnGear').onclick = () => { sfx.tap(); settingsScreen(checkUpdates); };
@@ -31,7 +44,8 @@ function boot() {
   addEventListener('resize', fit); fit();
   renderHUD(); renderIsland();
   let lastLvl = S.lvl;
-  setInterval(() => { tickIsland(); $('#hatchDot').classList.toggle('hidden', !S.eggs.some(e => eggLeft(e) <= 0) && !(S.breed && S.breed.end <= now())); if (S.lvl !== lastLvl) { lastLvl = S.lvl; sfx.level(); toast(`Niveau ${S.lvl} ! +5 gemmes`); } renderHUD(); }, 1000);
+  onChange(() => badges()); badges();
+  setInterval(() => { tickIsland(); badges(); if (S.lvl !== lastLvl) { lastLvl = S.lvl; sfx.level(); toast(`Niveau ${S.lvl} ! +5 gemmes`); } renderHUD(); }, 1000);
   setTimeout(async () => { $('#splash').classList.add('out'); setTimeout(() => $('#splash').remove(), 600);
     if (!S.tuto) { S.tuto = 1; save(); await howTo(); }
     await dailyScreen(true);

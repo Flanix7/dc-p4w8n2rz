@@ -1,4 +1,5 @@
 // DRACOLIA — état du joueur, sauvegarde localStorage, économie.
+import { track } from './quests.js';
 import { DRAGON, HABITATS, habSlots, habCap, habMult, goldPerMin, RARITY, xpNeed, feedCost, MAX_LVL, RUNES, DAILY } from './data.js';
 const KEY = 'dracolia.save.v1';
 export const now = () => Date.now();
@@ -46,10 +47,10 @@ export function freeSlot(el) { const h = S.habs[el]; return h.built && habDragon
 export function autoPlace(d) { for (const el of DRAGON[d.sp].els.concat(['feu', 'eau', 'foudre', 'nature'])) if (canLiveIn(d.sp, el) && freeSlot(el)) { d.hab = el; return el; } d.hab = null; return null; }
 export function habRate(el) { const h = S.habs[el]; if (!h.built) return 0; return habDragons(el).reduce((a, d) => a + goldPerMin(d.sp, d.lvl), 0) * habMult(h.lvl); }
 export function habGold(el) { const h = S.habs[el]; if (!h.built) return 0; const r = habRate(el); return Math.min(habCap(h.lvl), Math.floor(r * (now() - h.last) / 60000)); }
-export function collect(el) { const g = habGold(el); if (g <= 0) return 0; S.gold += g; S.habs[el].last = now(); addXP(Math.max(1, Math.round(g / 25))); return g; }
+export function collect(el) { const g = habGold(el); if (g <= 0) return 0; S.gold += g; S.habs[el].last = now(); addXP(Math.max(1, Math.round(g / 25))); track('collect', g); return g; }
 // la production continue depuis l'ancien total quand on change un dragon de place
 export function touchHab(el) { const g = habGold(el); S.gold += g; S.habs[el].last = now(); return g; }
-export function feed(d) { const c = feedCost(d.lvl); if (d.lvl >= MAX_LVL || S.food < c) return false; if (d.hab) touchHab(d.hab); S.food -= c; d.lvl++; addXP(4 + d.lvl); return true; }
+export function feed(d) { const c = feedCost(d.lvl); if (d.lvl >= MAX_LVL || S.food < c) return false; if (d.hab) touchHab(d.hab); S.food -= c; d.lvl++; addXP(4 + d.lvl); track('feed'); return true; }
 export function stats(d, extra = {}) {
   const sp = DRAGON[d.sp]; const [hp, atk, df, spd] = sp.st; const l = d.lvl;
   const o = { hp: Math.round(hp * (1 + .13 * (l - 1))), atk: Math.round(atk * (1 + .1 * (l - 1))), def: Math.round(df * (1 + .1 * (l - 1))), spd: Math.round((spd + l * .4) * 10) / 10, procs: [], regen: 0, ult: 0 };
@@ -65,6 +66,15 @@ export function equipRune(d, slot, rid) {
   const old = d.runes[slot]; if (old) { const r = S.runes.find(x => x.id === old); if (r) r.on = null; }
   d.runes[slot] = rid; if (rid) { const r = S.runes.find(x => x.id === rid); if (r) r.on = d.uid; }
 }
+// --- Vente / libération ---
+export const SELL = { commun: 40, rare: 120, epique: 350, legendaire: 1200 };
+export const sellValue = d => Math.round(SELL[DRAGON[d.sp].r] * (1 + d.lvl * .12));
+export function release(d) {
+  if (S.dragons.length <= 1) return 0; if (d.hab) touchHab(d.hab);
+  for (const rid of d.runes) { const r = rid && S.runes.find(x => x.id === rid); if (r) r.on = null; }
+  S.team = S.team.filter(u => u !== d.uid); if (S.reserve === d.uid) S.reserve = null;
+  S.dragons = S.dragons.filter(x => x !== d); const v = sellValue(d); S.gold += v; return v;
+}
 // --- Œufs / couveuse ---
 export function eggLeft(e) { return Math.max(0, e.start + e.dur * 1000 - now()) / 1000; }
 export const speedCost = sec => Math.max(1, Math.ceil(sec / 180)); // 1 gemme / 3 min
@@ -75,7 +85,7 @@ export function hatch(e) {
   const place = autoPlace(d); if (place) touchHab(place);
   let gems = 0; if (isNew) { gems = RARITY[DRAGON[e.sp].r].gems; S.gems += gems; }
   if (S.team.length < 3) S.team.push(d.uid);
-  addXP(isNew ? 40 : 15); return { d, isNew, gems, place };
+  track('hatch'); addXP(isNew ? 40 : 15); return { d, isNew, gems, place };
 }
 // --- Jour ---
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
