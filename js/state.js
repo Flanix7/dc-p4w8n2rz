@@ -11,7 +11,7 @@ function fresh() {
     v: 1, created: t, name: 'Dresseur', lvl: 1, xp: 0, gold: 400, gems: 20, food: 150,
     habs: { feu: { lvl: 1, built: true, last: t }, nature: { lvl: 1, built: true, last: t }, eau: { lvl: 0, built: false, last: t }, foudre: { lvl: 0, built: false, last: t } },
     dragons: [], eggs: [], hatchSlots: 2, breed: null, farm: [null, null, null],
-    runes: [], seen: {}, owned: {}, stages: {}, daily: { last: '', streak: 0 }, team: [], sound: true, tuto: 0, stats: { battles: 0, wins: 0, bred: 0, hatched: 0 },
+    runes: [], seen: {}, owned: {}, stages: {}, daily: { last: '', streak: 0 }, team: [], reserve: null, sound: true, tuto: 0, stats: { battles: 0, wins: 0, bred: 0, hatched: 0 },
     friends: [], // voir social.js
   };
   const a = newDragon('braisillon', 2); a.hab = 'feu'; const b = newDragon('feuillu', 2); b.hab = 'nature';

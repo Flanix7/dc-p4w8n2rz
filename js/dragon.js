@@ -10,7 +10,8 @@ export const shade = (hex, k) => {
 // morphologie par espèce
 export const BODY = { braisillon: 'sit', gouttelin: 'sit', etincelle: 'sit', feuillu: 'sit', pyrocorne: 'quad', cendrelis: 'quad', eternyx: 'quad',
   marevoile: 'serpent', tempetin: 'serpent', abyssor: 'serpent', voltigrif: 'wyvern', fulgurain: 'wyvern', solarion: 'wyvern',
-  sylvecorne: 'stocky', marecor: 'stocky', vaporis: 'crest', tempelierre: 'crest', aurelia: 'crest' };
+  sylvecorne: 'stocky', marecor: 'stocky', vaporis: 'crest', tempelierre: 'crest', aurelia: 'crest',
+  magmaroc: 'stocky', givrelune: 'wyvern', nimbrel: 'serpent', floracine: 'quad', thermalis: 'stocky', brasevolt: 'quad', automnelle: 'crest', voltameduse: 'serpent', lotalis: 'crest', ronceclair: 'stocky', gaiadra: 'quad', celestys: 'wyvern', prismael: 'sit' };
 
 // v0.3 : sprites illustrés (art original, img/dr/*.webp) + animations en code par-dessus
 const RSCALE = { commun: .8, rare: .9, epique: .93, legendaire: 1 };

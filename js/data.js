@@ -1,5 +1,5 @@
 // DRACOLIA — données du jeu (dragons, compétences, croisements, combats, économie).
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 export const ELEMENTS = {
   feu:    { n: 'Feu',    c: '#FF6A2B', d: '#B8260E', l: '#FFC46B' },
@@ -58,6 +58,14 @@ export const SKILLS = {
   abysse:   { n: 'Gouffre abyssal',   el: 'eau', cost: 6, pow: 72, tgt: 'all', fx: { st: 'gel', ch: .25, t: 1 }, d: 'Gel de zone.' },
   aurore:   { n: 'Voile d\'aurore',   el: 'nature', cost: 5, pow: 0, tgt: 'allies', heal: .25, shield: .15, d: 'Soin + bouclier d\'équipe.' },
   neant:    { n: 'Faille d\'Éternyx', el: 'foudre', cost: 6, pow: 95, tgt: 'one', d: 'Coup dévastateur.' },
+  // v0.4 : signatures des nouvelles espèces
+  seisme:   { n: 'Séisme de lave',    el: 'feu', cost: 5, pow: 80, tgt: 'one', fx: { st: 'brulure', ch: .5, t: 3 }, d: 'Coup énorme, 50 % de brûlure.' },
+  givrelame:{ n: 'Lame de givre',     el: 'eau', cost: 4, pow: 62, tgt: 'one', fx: { st: 'gel', ch: .4, t: 1 }, d: '40 % de gel.' },
+  nuee:     { n: 'Nuée d\'orage',     el: 'foudre', cost: 5, pow: 46, tgt: 'all', fx: { st: 'paralysie', ch: .3, t: 2 }, d: 'Touche tous, 30 % de paralysie.' },
+  eclosion: { n: 'Éclosion',          el: 'nature', cost: 4, pow: 0, tgt: 'allies', heal: .13, shield: .08, d: 'Soin + petit bouclier d\'équipe.' },
+  racines:  { n: 'Racines du monde',  el: 'nature', cost: 6, pow: 70, tgt: 'all', fx: { st: 'poison', ch: .6, t: 3 }, d: 'Touche tous, 60 % de poison.' },
+  lunaire:  { n: 'Rayon lunaire',     el: 'eau', cost: 6, pow: 70, tgt: 'all', fx: { st: 'gel', ch: .3, t: 1 }, d: 'Touche tous, 30 % de gel.' },
+  prisme:   { n: 'Prisme éclatant',   el: 'feu', cost: 6, pow: 62, tgt: 'all', heal: .1, d: 'Touche tous et soigne l\'équipe.' },
 };
 
 // Ultimes (jauge à 100 %)
@@ -78,6 +86,13 @@ export const COMBOS = [
   { a: 'marevoile', b: 'sylvecorne', n: 'Mangrove sacrée', el: 'nature', cost: 6, pow: 0, tgt: 'allies', heal: .3, shield: .2 },
   { a: 'vaporis', b: 'tempelierre', n: 'Cyclone d\'aurore', el: 'foudre', cost: 7, pow: 95, tgt: 'all', fx: { st: 'gel', ch: .3, t: 1 } },
   { a: 'solarion', b: 'abyssor', n: 'Éclipse', el: 'eau', cost: 8, pow: 140, tgt: 'all' },
+  { a: 'magmaroc', b: 'floracine', n: 'Terre brûlée', el: 'feu', cost: 7, pow: 95, tgt: 'all', fx: { st: 'poison', ch: .5, t: 3 } },
+  { a: 'givrelune', b: 'nimbrel', n: 'Orage polaire', el: 'foudre', cost: 7, pow: 90, tgt: 'all', fx: { st: 'gel', ch: .35, t: 1 } },
+  { a: 'thermalis', b: 'lotalis', n: 'Source thermale', el: 'eau', cost: 6, pow: 0, tgt: 'allies', heal: .32, fx: { st: 'soin', ch: 1, t: 2 } },
+  { a: 'brasevolt', b: 'ronceclair', n: 'Ronces ardentes', el: 'nature', cost: 7, pow: 100, tgt: 'all', fx: { st: 'brulure', ch: .5, t: 2 } },
+  { a: 'automnelle', b: 'voltameduse', n: 'Feux follets', el: 'foudre', cost: 6, pow: 80, tgt: 'all', fx: { st: 'paralysie', ch: .4, t: 2 } },
+  { a: 'gaiadra', b: 'celestys', n: 'Harmonie céleste', el: 'nature', cost: 8, pow: 0, tgt: 'allies', heal: .45, shield: .25 },
+  { a: 'prismael', b: 'eternyx', n: 'Lumière stellaire', el: 'feu', cost: 8, pow: 150, tgt: 'all' },
 ];
 
 // ---------- Dragons (18 espèces originales) ----------
@@ -112,6 +127,28 @@ export const DRAGONS = [
     look: { c1: '#2FB59A', c2: '#0F5A4A', c3: '#DDF7B0', c4: '#7FD8FF', horn: 0, wing: 1, spikes: 5, deco: ['nature', 'eau'] } },
   { id: 'tempelierre', n: 'Tempêlierre', r: 'epique', els: ['foudre', 'nature'], st: [310, 60, 40, 16], sk: ['liane', 'orageli', 'epines', 'statique'], lore: 'Des lianes chargées d\'éclairs l\'entourent.',
     look: { c1: '#7FCF3A', c2: '#3A1F7A', c3: '#F4F2A0', c4: '#9B5CFF', horn: 1, wing: 1.1, spikes: 5, deco: ['nature', 'foudre'] } },
+  // v0.4 — épiques d'un seul élément
+  { id: 'magmaroc', n: 'Magmaroc', r: 'epique', els: ['feu'], st: [370, 64, 50, 11], sk: ['griffe', 'seisme', 'braises', 'rage'], lore: 'Un rocher vivant qui dort dans la lave et ronfle des volcans.',
+    look: { c1: '#5A2A1A', c2: '#1E0A06', c3: '#FF8A1E', c4: '#FFC46B' } },
+  { id: 'givrelune', n: 'Givrelune', r: 'epique', els: ['eau'], st: [320, 60, 42, 17], sk: ['morsure', 'givrelame', 'maree', 'source'], lore: 'Elle ne sort que les nuits de pleine lune pour geler les lacs.',
+    look: { c1: '#A8D8FF', c2: '#3A6EA8', c3: '#FFFFFF', c4: '#D8F4FF' } },
+  { id: 'nimbrel', n: 'Nimbrel', r: 'epique', els: ['foudre'], st: [290, 64, 36, 20], sk: ['queue', 'nuee', 'eclair', 'statique'], lore: 'Il vit dans un nuage d\'orage qui le suit partout.',
+    look: { c1: '#B48CFF', c2: '#4A2A8A', c3: '#FFE45C', c4: '#E8E0FF' } },
+  { id: 'floracine', n: 'Floracine', r: 'epique', els: ['nature'], st: [340, 54, 46, 14], sk: ['liane', 'epines', 'eclosion', 'ecorce'], lore: 'Ses bois se couvrent de fleurs de cerisier au printemps.',
+    look: { c1: '#9BE0A0', c2: '#2E7A3E', c3: '#FFC2DA', c4: '#FFE8F2' } },
+  // v0.4 — seconds hybrides
+  { id: 'thermalis', n: 'Thermalis', r: 'epique', els: ['feu', 'eau'], st: [360, 54, 52, 11], sk: ['morsure', 'vapeur', 'souffle', 'source'], lore: 'Sa carapace est une source chaude où se baignent les oiseaux.',
+    look: { c1: '#E8403A', c2: '#7A1410', c3: '#9FE2FF', c4: '#FFB0A0' } },
+  { id: 'brasevolt', n: 'Brasevolt', r: 'epique', els: ['feu', 'foudre'], st: [300, 68, 38, 17], sk: ['queue', 'magma', 'braises', 'statique'], lore: 'Ses rayures crépitent comme des braises sous l\'orage.',
+    look: { c1: '#E05A1E', c2: '#5A1C0A', c3: '#FFD23F', c4: '#B45CFF' } },
+  { id: 'automnelle', n: 'Automnelle', r: 'epique', els: ['feu', 'nature'], st: [320, 60, 40, 15], sk: ['liane', 'cendre', 'braises', 'floraison'], lore: 'Quand elle passe, les feuilles prennent les couleurs de l\'automne.',
+    look: { c1: '#D8501E', c2: '#6A2A0A', c3: '#FFC46B', c4: '#FF8A3A' } },
+  { id: 'voltameduse', n: 'Voltaméduse', r: 'epique', els: ['eau', 'foudre'], st: [290, 60, 38, 18], sk: ['morsure', 'tempete', 'jetglace', 'statique'], lore: 'Elle flotte dans une bulle d\'eau chargée d\'électricité.',
+    look: { c1: '#3A7AF0', c2: '#14307A', c3: '#C8E8FF', c4: '#D8B0FF' } },
+  { id: 'lotalis', n: 'Lotalis', r: 'epique', els: ['eau', 'nature'], st: [340, 52, 46, 14], sk: ['liane', 'marais', 'source', 'floraison'], lore: 'Une fleur de lotus géante pousse sur son dos.',
+    look: { c1: '#2FB5A8', c2: '#0F5A54', c3: '#FFB0D0', c4: '#A8F0E0' } },
+  { id: 'ronceclair', n: 'Ronceclair', r: 'epique', els: ['foudre', 'nature'], st: [350, 60, 48, 12], sk: ['queue', 'orageli', 'ecorce', 'chaine'], lore: 'Des ronces violettes chargées d\'éclairs couvrent son dos.',
+    look: { c1: '#3E6A2A', c2: '#1A2E10', c3: '#C890FF', c4: '#E8D0FF' } },
   // Légendaires (combos secrets)
   { id: 'solarion', n: 'Solarion', r: 'legendaire', els: ['feu', 'nature'], st: [380, 74, 48, 17], sk: ['griffe', 'soleil', 'souffle', 'floraison'], lore: 'Il serait né d\'un rayon du premier lever de soleil.', legend: true,
     look: { c1: '#FFB21E', c2: '#A2400A', c3: '#FFF2B0', c4: '#FFFFFF', horn: 2, wing: 1.3, spikes: 7, deco: 'feu', crown: true } },
@@ -121,20 +158,30 @@ export const DRAGONS = [
     look: { c1: '#F07BD8', c2: '#5A2390', c3: '#D8FFF4', c4: '#7FFFD4', horn: 1, wing: 1.35, spikes: 7, deco: ['nature', 'eau'], crown: true } },
   { id: 'eternyx', n: 'Éternyx', r: 'legendaire', els: ['foudre', 'feu'], st: [420, 80, 50, 16], sk: ['queue', 'neant', 'braises', 'chaine'], lore: 'Le dragon des étoiles. Personne ne l\'a jamais vu deux fois.', legend: true,
     look: { c1: '#2A1E4A', c2: '#0B0618', c3: '#C9A8FF', c4: '#FFD23F', horn: 2, wing: 1.4, spikes: 8, deco: 'foudre', crown: true, stars: true } },
+  { id: 'gaiadra', n: 'Gaïadra', r: 'legendaire', els: ['nature', 'feu'], st: [440, 70, 56, 13], sk: ['liane', 'racines', 'souffle', 'ecorce'], lore: 'Un arbre millénaire pousse sur son dos. On dit qu\'elle a planté la première forêt.', legend: true,
+    look: { c1: '#4A7A2A', c2: '#1E3A10', c3: '#FFC46B', c4: '#FFE08A', crown: true } },
+  { id: 'celestys', n: 'Célestys', r: 'legendaire', els: ['eau', 'foudre'], st: [390, 74, 46, 19], sk: ['morsure', 'lunaire', 'eclair', 'source'], lore: 'Elle glisse entre les nuages et la mer, plus légère qu\'un flocon.', legend: true,
+    look: { c1: '#E8EEFF', c2: '#8A9AD8', c3: '#FFFFFF', c4: '#C8D8FF', crown: true } },
+  { id: 'prismael', n: 'Prismaël', r: 'legendaire', els: ['feu', 'eau'], st: [410, 76, 50, 17], sk: ['griffe', 'prisme', 'jetglace', 'statique'], lore: 'Son corps de cristal mélange le feu et l\'eau en arcs-en-ciel.', legend: true,
+    look: { c1: '#FF8A5A', c2: '#5AC8FF', c3: '#FFFFFF', c4: '#FFE0F8', crown: true } },
 ];
 export const DRAGON = Object.fromEntries(DRAGONS.map(d => [d.id, d]));
 export const ULT_OF = d => ULTS[d.els[0]];
-export const ULT_NAMES = { braisillon: 'Étincelle géante', pyrocorne: 'Météore infernal', gouttelin: 'Grande vague', marevoile: 'Tsunami glacial', etincelle: 'Foudre en boule', voltigrif: 'Jugement céleste', feuillu: 'Cœur de la forêt', sylvecorne: 'Racines millénaires', vaporis: 'Geyser géant', fulgurain: 'Volcan d\'orage', cendrelis: 'Phénix des bois', tempetin: 'Œil du cyclone', marecor: 'Marée verte', tempelierre: 'Forêt foudroyée', solarion: 'Supernova', abyssor: 'Abysse éternel', aurelia: 'Aurore boréale', eternyx: 'Pluie d\'étoiles' };
+export const ULT_NAMES = { braisillon: 'Étincelle géante', pyrocorne: 'Météore infernal', gouttelin: 'Grande vague', marevoile: 'Tsunami glacial', etincelle: 'Foudre en boule', voltigrif: 'Jugement céleste', feuillu: 'Cœur de la forêt', sylvecorne: 'Racines millénaires', vaporis: 'Geyser géant', fulgurain: 'Volcan d\'orage', cendrelis: 'Phénix des bois', tempetin: 'Œil du cyclone', marecor: 'Marée verte', tempelierre: 'Forêt foudroyée', solarion: 'Supernova', abyssor: 'Abysse éternel', aurelia: 'Aurore boréale', eternyx: 'Pluie d\'étoiles', magmaroc: 'Cœur de magma', givrelune: 'Nuit de givre', nimbrel: 'Super-cellule', floracine: 'Printemps éternel', thermalis: 'Geyser sacré', brasevolt: 'Fournaise d\'orage', automnelle: 'Tempête de feuilles', voltameduse: 'Méduse géante', lotalis: 'Lotus millénaire', ronceclair: 'Ronces de foudre', gaiadra: 'Forêt originelle', celestys: 'Pluie de comètes', prismael: 'Arc-en-ciel absolu' };
 
 // ---------- Croisement ----------
-export const HYBRID_OF = { 'eau|feu': 'vaporis', 'feu|foudre': 'fulgurain', 'feu|nature': 'cendrelis', 'eau|foudre': 'tempetin', 'eau|nature': 'marecor', 'foudre|nature': 'tempelierre' };
-export const BASE_OF = { feu: ['braisillon', 'pyrocorne'], eau: ['gouttelin', 'marevoile'], foudre: ['etincelle', 'voltigrif'], nature: ['feuillu', 'sylvecorne'] };
+export const HYBRID_OF = { 'eau|feu': ['vaporis', 'thermalis'], 'feu|foudre': ['fulgurain', 'brasevolt'], 'feu|nature': ['cendrelis', 'automnelle'], 'eau|foudre': ['tempetin', 'voltameduse'], 'eau|nature': ['marecor', 'lotalis'], 'foudre|nature': ['tempelierre', 'ronceclair'] };
+// [commun, rare, épique] ; l'épique ne sort que si les deux parents sont rares ou mieux
+export const BASE_OF = { feu: ['braisillon', 'pyrocorne', 'magmaroc'], eau: ['gouttelin', 'marevoile', 'givrelune'], foudre: ['etincelle', 'voltigrif', 'nimbrel'], nature: ['feuillu', 'sylvecorne', 'floracine'] };
 // Combos secrets : paire de parents (dans n'importe quel ordre), chance, niveau min des parents.
 export const SECRETS = [
   { a: 'pyrocorne', b: 'sylvecorne', res: 'solarion', ch: .08, hint: 'Deux gardiens rares : le feu et la forêt…' },
   { a: 'marevoile', b: 'voltigrif', res: 'abyssor', ch: .08, hint: 'La mer rare rencontre l\'orage rare…' },
   { a: 'marecor', b: 'cendrelis', res: 'aurelia', ch: .06, hint: 'Deux hybrides de nature, l\'un d\'eau, l\'autre de feu…' },
   { a: 'fulgurain', b: 'tempetin', res: 'eternyx', ch: .05, hint: 'Deux hybrides de foudre, sous un ciel d\'étoiles…' },
+  { a: 'floracine', b: 'magmaroc', res: 'gaiadra', ch: .07, hint: 'Le printemps fleuri rencontre la roche en fusion…' },
+  { a: 'givrelune', b: 'nimbrel', res: 'celestys', ch: .07, hint: 'La lune de givre danse avec le nuage d\'orage…' },
+  { a: 'thermalis', b: 'lotalis', res: 'prismael', ch: .05, hint: 'Une source chaude et une fleur d\'eau, sous l\'arc-en-ciel…' },
 ];
 const key2 = (a, b) => [a, b].sort().join('|');
 // Renvoie la table des résultats possibles [{id, p}] pour deux espèces parents.
@@ -146,10 +193,11 @@ export function breedOdds(spA, spB) {
   if (sec) { add(sec.res, sec.ch); rest -= sec.ch; }
   const els = [...new Set([...A.els, ...B.els])];
   if (els.length === 1) {
-    const [c, r] = BASE_OF[els[0]]; const pr = (A.r !== 'commun' || B.r !== 'commun') ? .3 : .15;
-    add(r, rest * pr); add(c, rest * (1 - pr));
+    const [c, r, e] = BASE_OF[els[0]]; const hi = A.r !== 'commun' && B.r !== 'commun';
+    const pe = hi ? .12 : 0; const pr = (A.r !== 'commun' || B.r !== 'commun') ? .3 : .15;
+    if (pe) add(e, rest * pe); add(r, rest * (1 - pe) * pr); add(c, rest * (1 - pe) * (1 - pr));
   } else {
-    const pairs = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const h = HYBRID_OF[key2(els[i], els[j])]; if (h) pairs.push(h); }
+    const pairs = []; for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) { const h = HYBRID_OF[key2(els[i], els[j])]; if (h) pairs.push(...h); }
     const pH = A.els.length + B.els.length > 2 ? .5 : .45;
     for (const h of pairs) add(h, rest * pH / pairs.length);
     // sinon un dragon de base d'un des éléments
@@ -162,6 +210,30 @@ export function rollBreed(spA, spB, rnd = Math.random) {
   const t = breedOdds(spA, spB); let x = rnd();
   for (const o of t) { if ((x -= o.p) <= 0) return o.id; } return t[t.length - 1].id;
 }
+
+// ---------- Talents passifs (un par espèce) ----------
+export const TALENTS = {
+  flamme:  { n: 'Flamme vive', d: '15 % de brûler à chaque attaque.', proc: { st: 'brulure', ch: .15, t: 2 } },
+  statik:  { n: 'Électricité statique', d: '12 % de paralyser à chaque attaque.', proc: { st: 'paralysie', ch: .12, t: 2 } },
+  givre:   { n: 'Souffle froid', d: '8 % de geler à chaque attaque.', proc: { st: 'gel', ch: .08, t: 1 } },
+  toxine:  { n: 'Toxine', d: '20 % d\'empoisonner à chaque attaque.', proc: { st: 'poison', ch: .2, t: 3 } },
+  ecaille: { n: 'Écailles dures', d: 'Commence le combat avec un bouclier (12 % des PV).' },
+  vif:     { n: 'Vif', d: '+12 % de vitesse.' },
+  sang:    { n: 'Sang chaud', d: '+10 % de chances de coup critique.' },
+  seve:    { n: 'Sève', d: 'Récupère 4 % des PV à chaque tour.' },
+  epines:  { n: 'Épines', d: 'Renvoie 12 % des dégâts reçus.' },
+  rage:    { n: 'Fureur', d: '+30 % d\'attaque sous 40 % de PV.' },
+  etoile:  { n: 'Étoile', d: 'Jauge d\'ultime +30 % plus rapide.' },
+  energie: { n: 'Énergique', d: 'Commence avec 2 ⚡ de plus.' },
+  soigneur:{ n: 'Guérisseur', d: 'Ses soins sont 25 % plus forts.' },
+  chasseur:{ n: 'Chasseur', d: '+20 % de dégâts sur les cibles sous 50 % de PV.' },
+  elementaire: { n: 'Maître élémentaire', d: '+10 % de dégâts avec ses propres éléments.' },
+};
+export const TALENT = { braisillon: 'flamme', pyrocorne: 'rage', gouttelin: 'soigneur', marevoile: 'givre', etincelle: 'vif', voltigrif: 'statik', feuillu: 'seve', sylvecorne: 'ecaille',
+  vaporis: 'elementaire', fulgurain: 'sang', cendrelis: 'seve', tempetin: 'energie', marecor: 'toxine', tempelierre: 'epines',
+  solarion: 'etoile', abyssor: 'givre', aurelia: 'soigneur', eternyx: 'sang',
+  magmaroc: 'epines', givrelune: 'givre', nimbrel: 'vif', floracine: 'soigneur', thermalis: 'ecaille', brasevolt: 'rage', automnelle: 'flamme', voltameduse: 'statik', lotalis: 'seve', ronceclair: 'chasseur',
+  gaiadra: 'ecaille', celestys: 'etoile', prismael: 'elementaire' };
 
 // ---------- Runes ----------
 export const RUNES = {
@@ -185,6 +257,7 @@ export const STATUS = {
   bouclier:  { n: 'Bouclier',  c: '#7FD8FF', d: 'Absorbe des dégâts' },
   soin:      { n: 'Régénération', c: '#4CC94A', d: 'Récupère 8 % des PV par tour' },
   boost:     { n: 'Boost',     c: '#FF4FA0', d: '+35 % d\'attaque' },
+  marque:    { n: 'Marqué',    c: '#FF3B5C', d: 'Va recevoir un coup terrible au prochain tour du boss' },
 };
 
 // ---------- Météo d'arène ----------
@@ -197,7 +270,13 @@ export const WEATHER = {
   blizzard: { n: 'Blizzard', d: 'Gel x2, tout le monde -10 % vitesse', mod: { eau: 1.1 }, st: { gel: 2 }, spd: .9 },
 };
 
-// ---------- Carte de combat (10 étapes JcE) ----------
+// ---------- Carte de combat (30 étapes JcE, 3 chapitres, 3 boss) ----------
+export const CHAPTERS = [{ n: 'Chapitre 1 · Îles de l\'Aube', from: 0 }, { n: 'Chapitre 2 · Archipel des Brumes', from: 10 }, { n: 'Chapitre 3 · Cime Céleste', from: 20 }];
+export const BOSSES = {
+  b1: { n: 'Solarion furieux', d: 'Devient enragé sous 50 % de PV et lance son ultime tous les 4 tours.' },
+  b2: { n: 'Gaïadra l\'Ancienne', d: 'Suit un cycle d\'attaques fixe et soigne son équipe une fois à 50 % de PV.' },
+  b3: { n: 'Prismaël le Gardien', d: 'À 50 % de PV : l\'orage éclate et il accélère. Il marque une cible avant de la frapper très fort.' },
+};
 export const STAGES = [
   { n: 'Prairie des Œufs', w: 'clair', foes: [['feuillu', 1], ['braisillon', 1]], gold: 150, gems: 5, food: 100 },
   { n: 'Rivière Chantante', w: 'pluie', foes: [['gouttelin', 2], ['gouttelin', 2], ['feuillu', 1]], gold: 220, gems: 5, food: 150, rune: 'vie' },
@@ -208,7 +287,29 @@ export const STAGES = [
   { n: 'Forge du Ciel', w: 'canicule', foes: [['fulgurain', 6], ['pyrocorne', 6], ['voltigrif', 6]], gold: 680, gems: 12, food: 400 },
   { n: 'Marais des Brumes', w: 'pluie', foes: [['marecor', 7], ['tempelierre', 7], ['vaporis', 7]], gold: 820, gems: 12, food: 500, rune: 'eclat' },
   { n: 'Temple de l\'Aube', w: 'brume', foes: [['cendrelis', 8], ['tempetin', 8], ['sylvecorne', 9]], gold: 1000, gems: 15, food: 600 },
-  { n: 'Cœur de Dracolia', w: 'orage', foes: [['voltigrif', 10], ['solarion', 9], ['abyssor', 9]], gold: 1500, gems: 30, food: 800, rune: 'braise', boss: true },
+  { n: 'Cœur de Dracolia', w: 'orage', foes: [['voltigrif', 9], ['solarion', 9], ['abyssor', 8]], gold: 1500, gems: 30, food: 800, rune: 'braise', boss: 'b1' },
+  // Chapitre 2 — Archipel des Brumes
+  { n: 'Côte des Geysers', w: 'pluie', foes: [['thermalis', 10], ['vaporis', 10], ['gouttelin', 11]], gold: 1600, gems: 15, food: 900 },
+  { n: 'Forêt d\'Automne', w: 'canicule', foes: [['automnelle', 11], ['cendrelis', 10], ['feuillu', 12]], gold: 1700, gems: 15, food: 950, rune: 'vie' },
+  { n: 'Récif Électrique', w: 'orage', foes: [['voltameduse', 11], ['tempetin', 11], ['marevoile', 11]], gold: 1800, gems: 15, food: 1000 },
+  { n: 'Jardin des Lotus', w: 'brume', foes: [['lotalis', 12], ['marecor', 12], ['sylvecorne', 11]], gold: 1900, gems: 16, food: 1050, rune: 'seve' },
+  { n: 'Gouffre de Magma', w: 'canicule', foes: [['magmaroc', 12], ['pyrocorne', 13], ['brasevolt', 12]], gold: 2000, gems: 16, food: 1100 },
+  { n: 'Lande Ronceuse', w: 'orage', foes: [['ronceclair', 13], ['tempelierre', 13], ['nimbrel', 12]], gold: 2100, gems: 17, food: 1150, rune: 'garde' },
+  { n: 'Lac de Lune', w: 'blizzard', foes: [['givrelune', 13], ['marevoile', 14], ['voltameduse', 13]], gold: 2200, gems: 17, food: 1200 },
+  { n: 'Serre Géante', w: 'brume', foes: [['floracine', 13], ['lotalis', 12], ['automnelle', 13]], gold: 2300, gems: 18, food: 1250, rune: 'vent' },
+  { n: 'Plaine des Tonnerres', w: 'orage', foes: [['nimbrel', 14], ['brasevolt', 14], ['fulgurain', 14]], gold: 2400, gems: 18, food: 1300 },
+  { n: 'Sanctuaire de Gaïadra', w: 'brume', foes: [['floracine', 14], ['gaiadra', 15], ['magmaroc', 14]], gold: 3200, gems: 35, food: 1600, rune: 'eclat', boss: 'b2' },
+  // Chapitre 3 — Cime Céleste
+  { n: 'Pont des Nuages', w: 'clair', foes: [['voltigrif', 15], ['givrelune', 15], ['cendrelis', 15]], gold: 2800, gems: 20, food: 1500 },
+  { n: 'Mer d\'Écume', w: 'pluie', foes: [['abyssor', 15], ['thermalis', 15], ['lotalis', 15]], gold: 2950, gems: 20, food: 1550, rune: 'givre' },
+  { n: 'Forge Ardente', w: 'canicule', foes: [['solarion', 15], ['magmaroc', 16], ['brasevolt', 16]], gold: 3100, gems: 21, food: 1600 },
+  { n: 'Bois d\'Étoiles', w: 'brume', foes: [['aurelia', 16], ['floracine', 16], ['ronceclair', 16]], gold: 3250, gems: 21, food: 1650, rune: 'force' },
+  { n: 'Glacier Chantant', w: 'blizzard', foes: [['givrelune', 17], ['celestys', 16], ['voltameduse', 17]], gold: 3400, gems: 22, food: 1700 },
+  { n: 'Volcan Sacré', w: 'canicule', foes: [['gaiadra', 17], ['solarion', 17], ['automnelle', 17]], gold: 3550, gems: 22, food: 1750, rune: 'braise' },
+  { n: 'Tempête Éternelle', w: 'orage', foes: [['eternyx', 17], ['nimbrel', 18], ['tempetin', 18]], gold: 3700, gems: 23, food: 1800 },
+  { n: 'Abysses Lumineuses', w: 'pluie', foes: [['abyssor', 18], ['celestys', 18], ['marevoile', 18]], gold: 3850, gems: 24, food: 1850, rune: 'eclat' },
+  { n: 'Seuil du Prisme', w: 'clair', foes: [['prismael', 18], ['eternyx', 18], ['aurelia', 18]], gold: 4000, gems: 25, food: 1900 },
+  { n: 'Cœur Prismatique', w: 'clair', foes: [['celestys', 19], ['prismael', 19], ['eternyx', 19]], gold: 6000, gems: 60, food: 2500, rune: 'eclat', boss: 'b3' },
 ];
 
 // ---------- Économie ----------

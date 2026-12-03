@@ -1,5 +1,5 @@
 // DRACOLIA — écrans : île, couveuse, croisement, marché, album, carte de combat, fiches.
-import { DRAGON, DRAGONS, ELEMENTS, EL_KEYS, RARITY, SKILLS, HABITATS, HAB_MAX, habSlots, habCap, habUpCost, habMult, goldPerMin, feedCost, MAX_LVL, CROPS, EGG_SHOP, RUNES, RUNE_PRICE, STAGES, WEATHER, COMBOS, SECRETS, HYBRID_OF, breedOdds, rollBreed, DAILY, ULT_NAMES, xpNeed, VERSION } from './data.js';
+import { DRAGON, DRAGONS, ELEMENTS, EL_KEYS, RARITY, SKILLS, HABITATS, HAB_MAX, habSlots, habCap, habUpCost, habMult, goldPerMin, feedCost, MAX_LVL, CROPS, EGG_SHOP, RUNES, RUNE_PRICE, STAGES, WEATHER, COMBOS, SECRETS, HYBRID_OF, breedOdds, rollBreed, DAILY, ULT_NAMES, xpNeed, VERSION, TALENT, TALENTS, CHAPTERS, BOSSES } from './data.js';
 import { S, D, emit, save, now, newDragon, habDragons, habRate, habGold, collect, touchHab, freeSlot, canLiveIn, autoPlace, feed, stats, power, addRune, equipRune, eggLeft, speedCost, addEgg, hatch, dailyReady, claimDaily, fmtT, fmtN, addXP, reset } from './state.js';
 import { dragonSVG, eggSVG, habitatSVG, nestSVG, islandBG, elIcon, ICON, runeSVG, skillIcon } from './art.js';
 import { sfx } from './audio.js';
@@ -94,6 +94,7 @@ export function dragonSheet(d) {
   const m = sheet(sp.n, `<div class="dsh r-${sp.r}"><div class="dsh-art ${sp.legend ? 'legend' : ''}">${dragonSVG(d.sp)}</div>
    <div class="dsh-tags">${elsHtml(sp.els, 22)} ${RCH(sp.r)} <span class="lv">Niv. ${d.lvl}/${MAX_LVL}</span></div>
    <p class="lore">${sp.lore}</p>
+   ${TALENT[d.sp] ? `<div class="talent"><span class="tal-i">✦</span><div><b>Talent : ${TALENTS[TALENT[d.sp]].n}</b><small>${TALENTS[TALENT[d.sp]].d}</small></div></div>` : ''}
    <div class="statg"><div><small>PV</small><b>${s.hp}</b></div><div><small>ATQ</small><b>${s.atk}</b></div><div><small>DÉF</small><b>${s.def}</b></div><div><small>VIT</small><b>${s.spd}</b></div><div><small>Or/min</small><b>${fmtN(goldPerMin(d.sp, d.lvl))}</b></div><div><small>Puissance</small><b>${power(d)}</b></div></div>
    <button class="btn orange big" id="dFeed" ${d.lvl >= MAX_LVL || S.food < fc ? 'disabled' : ''}>${d.lvl >= MAX_LVL ? 'Niveau max' : `Nourrir · ${fmtN(fc)} ${ICON.food(18)}`}</button>
    <h3>Runes</h3><div class="runes">${[0, 1].map(i => { const r = d.runes[i] && S.runes.find(x => x.id === d.runes[i]); return `<button class="rslot" data-slot="${i}">${r ? runeSVG(RUNES[r.k], 40) + `<span>${RUNES[r.k].n}</span>` : '<i>+</i><span>Emplacement libre</span>'}</button>`; }).join('')}</div>
@@ -102,7 +103,7 @@ export function dragonSheet(d) {
    ${combos.length ? `<h3>Duos</h3>${combos.map(c => { const o = c.a === d.sp ? c.b : c.a; return `<div class="skl duo"><div class="mini-d">${S.owned[o] ? dragonSVG(o) : `<div class="sil">${dragonSVG(o)}</div>`}</div><div><b>${c.n}</b> avec ${S.owned[o] ? DRAGON[o].n : '???'}<br><small>${c.cost} ⚡ · ${c.pow ? 'Puissance ' + c.pow : 'Soutien'}</small></div></div>`; }).join('')}` : ''}
    <div class="row2"><button class="btn ${inTeam ? 'soft' : 'blue'}" id="dTeam">${inTeam ? 'Retirer de l\'équipe' : 'Mettre dans l\'équipe'}</button><button class="btn soft" id="dMove">Changer d'habitat</button></div></div>`);
   m.querySelector('#dFeed').onclick = () => { if (feed(d)) { sfx.level(); const a = m.querySelector('.dsh-art'); a.classList.remove('grow'); void a.offsetWidth; a.classList.add('grow'); emit('feed'); setTimeout(() => { m.remove(); dragonSheet(d); }, 380); } else sfx.error(); };
-  m.querySelector('#dTeam').onclick = () => { if (inTeam) S.team = S.team.filter(u => u !== d.uid); else { if (S.team.length >= 3) S.team.shift(); S.team.push(d.uid); } sfx.tap(); emit('team'); m.remove(); dragonSheet(d); };
+  m.querySelector('#dTeam').onclick = () => { if (inTeam) S.team = S.team.filter(u => u !== d.uid); else { if (S.reserve === d.uid) S.reserve = null; if (S.team.length >= 3) S.team.shift(); S.team.push(d.uid); } sfx.tap(); emit('team'); m.remove(); dragonSheet(d); };
   m.querySelector('#dMove').onclick = async () => {
     const opts = EL_KEYS.filter(el => canLiveIn(d.sp, el) && S.habs[el].built);
     const v = await modal({ title: 'Changer d\'habitat', sub: 'Choisis où installer ' + sp.n + '.', actions: [...opts.map(el => ({ label: `${HABITATS[el].n} (${habDragons(el).length}/${habSlots(S.habs[el].lvl)})`, cls: d.hab === el ? 'soft' : 'blue', value: el, disabled: d.hab !== el && !freeSlot(el) })), { label: 'Réserve', cls: 'soft', value: 'res' }] });
@@ -236,38 +237,44 @@ export function albumScreen(tab = 'album') {
     L.querySelectorAll('.dcard').forEach(c => c.onclick = () => dragonSheet(D(c.dataset.uid)));
   } else {
     const pairs = Object.entries(HYBRID_OF);
-    L.innerHTML = `<p class="muted c">Chaque mélange de deux éléments donne une chance d'obtenir un hybride. Les combos secrets restent cachés tant que tu ne les as pas trouvés.</p><div class="ctab">${pairs.map(([k, id]) => { const [x, y] = k.split('|'); const own = S.owned[id]; return `<div class="crow">${elIcon(x, 26)}<b>+</b>${elIcon(y, 26)}<b>=</b><div class="cr-a ${own ? '' : 'sil'}">${dragonSVG(id)}</div><span>${own ? DRAGON[id].n : '???'}</span></div>`; }).join('')}
+    L.innerHTML = `<p class="muted c">Chaque mélange de deux éléments donne une chance d'obtenir un hybride. Les combos secrets restent cachés tant que tu ne les as pas trouvés.</p><div class="ctab">${pairs.map(([k, ids]) => { const [x, y] = k.split('|'); return `<div class="crow">${elIcon(x, 26)}<b>+</b>${elIcon(y, 26)}<b>=</b>${ids.map(id => { const own = S.owned[id]; return `<div class="cr-one"><div class="cr-a ${own ? '' : 'sil'}">${dragonSVG(id)}</div><span>${own ? DRAGON[id].n : '???'}</span></div>`; }).join('<b class="ou">ou</b>')}</div>`; }).join('')}
       ${SECRETS.map(s => { const own = S.owned[s.res]; return `<div class="crow secret"><div class="cr-a ${own ? '' : 'sil'}">${dragonSVG(s.res)}</div><span><b>${own ? DRAGON[s.res].n : 'Légendaire secret'}</b><br><small>${own ? DRAGON[s.a].n + ' + ' + DRAGON[s.b].n + ' (' + Math.round(s.ch * 100) + ' %)' : 'Indice : ' + s.hint}</small></span></div>`; }).join('')}</div>`;
   }
 }
 function speciesModal(id) {
   const d = DRAGON[id]; const own = S.owned[id], seen = S.seen[id];
-  const hint = (() => { const sec = SECRETS.find(s => s.res === id); if (sec) return 'Indice : ' + sec.hint; const hy = Object.entries(HYBRID_OF).find(([, v]) => v === id); if (hy) return 'Indice : croise un dragon ' + hy[0].split('|').map(e => ELEMENTS[e].n).join(' et un dragon ') + '.'; return 'Indice : croise deux dragons ' + ELEMENTS[d.els[0]].n + ', ou trouve son œuf au Marché.'; })();
+  const hint = (() => { const sec = SECRETS.find(s => s.res === id); if (sec) return 'Indice : ' + sec.hint; const hy = Object.entries(HYBRID_OF).find(([, v]) => v.includes(id)); if (hy) return 'Indice : croise un dragon ' + hy[0].split('|').map(e => ELEMENTS[e].n).join(' et un dragon ') + '.'; if (d.r === 'epique') return 'Indice : croise deux dragons ' + ELEMENTS[d.els[0]].n + ' rares (ou mieux).'; return 'Indice : croise deux dragons ' + ELEMENTS[d.els[0]].n + ', ou trouve son œuf au Marché.'; })();
   modal({ title: own || seen ? d.n : '???', art: `<div class="sp-art ${own ? '' : 'sil'}">${dragonSVG(id)}</div>`,
-    sub: own || seen ? `<div>${elsHtml(d.els, 22)} ${RCH(d.r)}</div><p>${d.lore}</p><p class="muted">PV ${d.st[0]} · ATQ ${d.st[1]} · DÉF ${d.st[2]} · VIT ${d.st[3]} (niv. 1)</p>${own ? `<p>Tu en as ${own}.</p>` : `<p class="muted">${hint}</p>`}` : `<p>Pas encore découvert.</p><p class="muted">${hint}</p>`, actions: [{ label: 'Fermer', cls: 'soft', value: 1 }] });
+    sub: own || seen ? `<div>${elsHtml(d.els, 22)} ${RCH(d.r)}</div><p>${d.lore}</p><p class="muted">PV ${d.st[0]} · ATQ ${d.st[1]} · DÉF ${d.st[2]} · VIT ${d.st[3]} (niv. 1)</p>${TALENT[id] ? `<p><b>✦ ${TALENTS[TALENT[id]].n}</b> : ${TALENTS[TALENT[id]].d}</p>` : ''}${own ? `<p>Tu en as ${own}.</p>` : `<p class="muted">${hint}</p>`}` : `<p>Pas encore découvert.</p><p class="muted">${hint}</p>`, actions: [{ label: 'Fermer', cls: 'soft', value: 1 }] });
 }
 
 // ================= Combat : carte =================
 export function mapScreen() {
   const next = STAGES.findIndex((_, i) => !S.stages[i]); const unlocked = next === -1 ? STAGES.length : next + 1;
-  const m = sheet('Combat', `<div class="map"><svg class="mpath" viewBox="0 0 390 ${STAGES.length * 120 + 80}" preserveAspectRatio="none"><path d="${STAGES.map((_, i) => `${i ? 'L' : 'M'}${i % 2 ? 270 : 120} ${STAGES.length * 120 - i * 120}`).join(' ')}" stroke="#F4E2B0" stroke-width="14" fill="none" stroke-dasharray="2 22" stroke-linecap="round"/></svg>
-   ${STAGES.map((s, i) => { const st = S.stages[i] || 0; const lock = i >= unlocked; return `<button class="node ${lock ? 'lock' : ''} ${i === next ? 'next' : ''} ${s.boss ? 'boss' : ''}" data-i="${i}" style="left:${i % 2 ? 270 : 120}px;top:${STAGES.length * 120 - i * 120}px"><span class="nn">${lock ? ICON.lock(22) : i + 1}</span><span class="nst">${[1, 2, 3].map(k => ICON.star(14, k <= st)).join('')}</span><span class="nl">${s.n}<small>${WEATHER[s.w].n}</small></span></button>`; }).join('')}</div>`, 'mapsh');
+  const N = STAGES.length, STEP = 120, H = N * STEP + 140; const X = i => i % 2 ? 270 : 120; const Y = i => H - 120 - i * STEP;
+  const stars = Object.values(S.stages).reduce((a, b) => a + b, 0);
+  const m = sheet(`Combat <small class="stc">${ICON.star(16)} ${stars}/${N * 3}</small>`, `<div class="map" style="height:${H}px"><svg class="mpath" style="top:30px;height:${H}px" viewBox="0 0 390 ${H}" preserveAspectRatio="none"><path d="${STAGES.map((_, i) => `${i ? 'L' : 'M'}${X(i)} ${Y(i)}`).join(' ')}" stroke="#F4E2B0" stroke-width="14" fill="none" stroke-dasharray="2 22" stroke-linecap="round"/></svg>
+   ${CHAPTERS.map((c, k) => `<div class="chap ch${k}" style="top:${Y(c.from) + 52}px"><b>${c.n}</b></div>`).join('')}
+   ${STAGES.map((s, i) => { const st = S.stages[i] || 0; const lock = i >= unlocked; return `<button class="node ${lock ? 'lock' : ''} ${i === next ? 'next' : ''} ${s.boss ? 'boss' : ''}" data-i="${i}" style="left:${X(i)}px;top:${Y(i)}px">${s.boss ? `<span class="bossart">${dragonSVG(s.foes[1][0])}</span>` : ''}<span class="nn">${lock ? ICON.lock(22) : i + 1}</span><span class="nst">${[1, 2, 3].map(k => ICON.star(14, k <= st)).join('')}</span><span class="nl">${s.boss ? 'BOSS · ' : ''}${s.n}<small>${WEATHER[s.w].n}</small></span></button>`; }).join('')}</div>`, 'mapsh');
   const mp = m.querySelector('.sh-b'); setTimeout(() => { const n = m.querySelector('.node.next') || m.querySelector('.node'); if (n) mp.scrollTop = n.offsetTop - mp.clientHeight / 2; }, 30);
   m.querySelectorAll('.node').forEach(n => n.onclick = () => { const i = +n.dataset.i; if (i >= unlocked) { sfx.error(); return toast('Gagne l\'étape précédente pour débloquer celle-ci.'); } sfx.tap(); prepBattle(i, m); });
 }
 async function prepBattle(i, mapSheet) {
   const s = STAGES[i]; S.team = S.team.filter(u => D(u)); if (!S.team.length) S.team = S.dragons.slice(0, 3).map(d => d.uid);
+  if (S.reserve && (!D(S.reserve) || S.team.includes(S.reserve))) S.reserve = null;
   const W = WEATHER[s.w];
-  const go = await modal({ title: `Étape ${i + 1} · ${s.n}`, cls: 'prep', sub: `<div class="wbox w-${s.w}"><b>Météo : ${W.n}</b><small>${W.d}</small></div>
-    <h3>Adversaires</h3><div class="foes">${s.foes.map(([sp, l]) => `<div class="fo"><div class="fo-a">${dragonSVG(sp, { flip: true })}</div><b>${S.seen[sp] || S.owned[sp] ? DRAGON[sp].n : '???'}</b><small>${elsHtml(DRAGON[sp].els, 14)} niv. ${l}</small></div>`).join('')}</div>
-    <h3>Ton équipe <small>(touche pour changer)</small></h3><div class="team" id="teamPick"></div>
+  const go = await modal({ title: `Étape ${i + 1} · ${s.n}`, cls: 'prep', sub: `${s.boss ? `<div class="bossbox"><b>BOSS : ${BOSSES[s.boss].n}</b><small>${BOSSES[s.boss].d}</small></div>` : ''}<div class="wbox w-${s.w}"><b>Météo : ${W.n}</b><small>${W.d}</small></div>
+    <h3>Adversaires</h3><div class="foes">${s.foes.map(([sp, l], k) => `<div class="fo ${s.boss && k === 1 ? 'boss' : ''}"><div class="fo-a">${dragonSVG(sp, { flip: true })}</div><b>${S.seen[sp] || S.owned[sp] ? DRAGON[sp].n : '???'}</b><small>${elsHtml(DRAGON[sp].els, 14)} niv. ${l}</small></div>`).join('')}</div>
+    <h3>Ton équipe <small>(3 + 1 réserve · touche pour changer)</small></h3><div class="team" id="teamPick"></div>
     <div class="rew">Récompenses : ${ICON.gold(18)} ${s.gold} · ${ICON.food(18)} ${s.food} · ${ICON.gem(18)} ${s.gems}${s.rune ? ` · ${runeSVG(RUNES[s.rune], 18)} ${RUNES[s.rune].n}` : ''}</div>`,
     actions: [{ label: 'COMBATTRE !', cls: 'orange big', value: 1 }],
-    onOpen: (mm) => { const draw = () => { const t = mm.querySelector('#teamPick'); t.innerHTML = [0, 1, 2].map(k => { const d = D(S.team[k]); return `<button class="tm" data-k="${k}">${d ? `<div class="tm-a">${dragonSVG(d.sp)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 12)} niv. ${d.lvl}</small>` : '<i>+</i><small>Vide</small>'}</button>`; }).join('');
-      t.querySelectorAll('.tm').forEach(b => b.onclick = async () => { const k = +b.dataset.k; const v = await modal({ title: 'Choisir un dragon', sub: `<div class="plist">${S.dragons.map(d => `<button class="pl ${S.team.includes(d.uid) ? 'on' : ''}" data-u="${d.uid}"><div class="pl-a">${dragonSVG(d.sp)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 14)} niv. ${d.lvl} · ${power(d)}</small></button>`).join('')}</div>`, actions: [{ label: 'Retirer', cls: 'soft', value: 'x' }], onOpen: (m2, close) => m2.querySelectorAll('[data-u]').forEach(x => x.onclick = () => close(x.dataset.u)) });
-        if (!v) return; const team = S.team.slice(); if (v === 'x') team.splice(k, 1); else { const j = team.indexOf(v); if (j >= 0) team.splice(j, 1, team[k]); team[k] = v; } S.team = team.filter(Boolean).slice(0, 3); emit('team'); draw(); }); }; draw(); } });
+    onOpen: (mm) => { const draw = () => { const t = mm.querySelector('#teamPick'); t.innerHTML = [0, 1, 2, 3].map(k => { const d = D(k === 3 ? S.reserve : S.team[k]); return `<button class="tm ${k === 3 ? 'res' : ''}" data-k="${k}">${k === 3 ? '<em class="rtag">Réserve</em>' : ''}${d ? `<div class="tm-a">${dragonSVG(d.sp)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 12)} niv. ${d.lvl}</small>` : '<i>+</i><small>Vide</small>'}</button>`; }).join('');
+      t.querySelectorAll('.tm').forEach(b => b.onclick = async () => { const k = +b.dataset.k; const v = await modal({ title: 'Choisir un dragon', sub: `<div class="plist">${S.dragons.slice().sort((a, b) => power(b) - power(a)).map(d => `<button class="pl ${S.team.includes(d.uid) || S.reserve === d.uid ? 'on' : ''}" data-u="${d.uid}"><div class="pl-a">${dragonSVG(d.sp)}</div><b>${DRAGON[d.sp].n}</b><small>${elsHtml(DRAGON[d.sp].els, 14)} niv. ${d.lvl} · ${power(d)}</small></button>`).join('')}</div>`, actions: [{ label: 'Retirer', cls: 'soft', value: 'x' }], onOpen: (m2, close) => m2.querySelectorAll('[data-u]').forEach(x => x.onclick = () => close(x.dataset.u)) });
+        if (!v) return;
+        if (k === 3) { if (v === 'x') S.reserve = null; else { const j = S.team.indexOf(v); if (j >= 0) { S.team.splice(j, 1, ...(S.reserve ? [S.reserve] : [])); } S.reserve = v; } S.team = S.team.filter(Boolean).slice(0, 3); emit('team'); return draw(); }
+        const team = S.team.slice(); if (v === 'x') team.splice(k, 1); else { if (S.reserve === v) S.reserve = team[k] || null; const j = team.indexOf(v); if (j >= 0) team.splice(j, 1, team[k]); team[k] = v; } S.team = team.filter(Boolean).slice(0, 3); emit('team'); draw(); }); }; draw(); } });
   if (!go) return; if (!S.team.length) return toast('Choisis au moins un dragon.');
-  mapSheet.remove(); sfx.whoosh(); openBattle(i, S.team.slice(), () => { emit('battle'); mapScreen(); });
+  mapSheet.remove(); sfx.whoosh(); openBattle(i, S.team.slice(), () => { emit('battle'); mapScreen(); }, S.reserve);
 }
 
 // ================= Récompense du jour =================
@@ -312,5 +319,5 @@ export function howTo() {
    <p>${ICON.food(18)} Cultive de la <b>nourriture</b> à la Ferme (Marché) et nourris tes dragons pour les faire monter de niveau.</p>
    <p>${eggSVG(null, { size: 16 })} La <b>couveuse</b> fait éclore les œufs. Un œuf de Gouttelin t'attend déjà !</p>
    <p>${elIcon('feu', 16)}+${elIcon('eau', 16)} Le <b>croisement</b> mélange deux dragons (niv. ${BREED_MIN}+) : hybrides et légendaires secrets.</p>
-   <p>${ICON.star(18)} <b>Combat</b> : 10 étapes en 3 contre 3. Gagne de l'or, des gemmes et des runes.</p></div>`, actions: [{ label: 'C\'est parti !', cls: 'orange big', value: 1 }] });
+   <p>${ICON.star(18)} <b>Combat</b> : 30 étapes et 3 boss, en 3 contre 3 (+1 réserve). Gagne de l'or, des gemmes et des runes.</p></div>`, actions: [{ label: 'C\'est parti !', cls: 'orange big', value: 1 }] });
 }
