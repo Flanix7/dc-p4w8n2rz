@@ -155,7 +155,7 @@ export function breedScreen() {
     const L = m.querySelector('#brL'); if (!L) return;
     if (S.breed) {
       const l = Math.max(0, (S.breed.end - now()) / 1000); const [a, b] = S.breed.par;
-      L.innerHTML = `<div class="bstage"><div class="bped l">${dragonSVG(a)}<span>${elsHtml(DRAGON[a].els, 26)}</span></div><div class="begg spin">${eggSVG(null)}<div class="swirl"></div></div><div class="bped r">${dragonSVG(b, { flip: true })}<span>${elsHtml(DRAGON[b].els, 26)}</span></div></div>
+      L.innerHTML = `<div class="bstage"><div class="bped l"><img class="bpimg" src="img/ped/${DRAGON[a].els[0]}.webp" alt="">${dragonSVG(a)}<span>${elsHtml(DRAGON[a].els, 26)}</span></div><div class="begg spin">${eggSVG(null)}<div class="swirl"></div></div><div class="bped r"><img class="bpimg" src="img/ped/${DRAGON[b].els[0]}.webp" alt="">${dragonSVG(b, { flip: true })}<span>${elsHtml(DRAGON[b].els, 26)}</span></div></div>
       <div class="btimer">${l > 0 ? fmtT(l) : 'Œuf prêt !'}</div>
       ${l > 0 ? `<button class="btn purple big" id="brSpeed">Accélérer · ${speedCost(l)} ${ICON.gem(20)}</button><p class="muted c">${DRAGON[a].n} et ${DRAGON[b].n} font connaissance…</p>` : `<button class="btn orange huge" id="brGet">RÉCUPÉRER L'ŒUF</button>`}`;
       const sb = L.querySelector('#brSpeed'); if (sb) sb.onclick = () => { const c = speedCost(l); if (S.gems < c) { sfx.error(); return toast('Pas assez de gemmes.'); } S.gems -= c; S.breed.end = now(); sfx.buy(); emit('breed'); draw(); };
@@ -164,9 +164,9 @@ export function breedScreen() {
     }
     const [a, b] = bsel.map(u => u && D(u)); const odds = a && b ? breedOdds(a.sp, b.sp) : null;
     const dur = odds ? Math.max(30, Math.round(RARITY[DRAGON[odds[0].id].r].hatch * .25)) : 0;
-    L.innerHTML = `<div class="bstage"><button class="bped l pick" data-s="0">${a ? dragonSVG(a.sp) + `<span>${elsHtml(DRAGON[a.sp].els, 26)}</span>` : '<i>+</i><small>Choisir</small>'}</button>
+    L.innerHTML = `<div class="bstage"><button class="bped l pick ${a ? '' : 'nop'}" data-s="0"><img class="bpimg" src="img/ped/${a ? DRAGON[a.sp].els[0] : 'feu'}.webp" alt="">${a ? dragonSVG(a.sp) + `<span>${elsHtml(DRAGON[a.sp].els, 26)}</span>` : '<i>+</i><small>Choisir</small>'}</button>
       <div class="begg">${eggSVG(null)}<div class="swirl"></div></div>
-      <button class="bped r pick" data-s="1">${b ? dragonSVG(b.sp, { flip: true }) + `<span>${elsHtml(DRAGON[b.sp].els, 26)}</span>` : '<i>+</i><small>Choisir</small>'}</button></div>
+      <button class="bped r pick ${b ? '' : 'nop'}" data-s="1"><img class="bpimg" src="img/ped/${b ? DRAGON[b.sp].els[0] : 'eau'}.webp" alt="">${b ? dragonSVG(b.sp, { flip: true }) + `<span>${elsHtml(DRAGON[b.sp].els, 26)}</span>` : '<i>+</i><small>Choisir</small>'}</button></div>
       <div class="btimer">${odds ? '≈ ' + fmtT(dur) : '--:--'}</div>
       <button class="btn orange huge" id="brGo" ${odds ? '' : 'disabled'}>CROISER</button>
       <button class="btn soft friendb" id="brFriend">${ICON.friends(20)} Emprunter le dragon d'un ami <em>bientôt</em></button>
@@ -298,7 +298,7 @@ export function settingsScreen(checkUpdates) {
     <button class="btn blue big" id="stUpd">Vérifier les mises à jour</button>
     <button class="btn soft big" id="stHelp">Comment jouer</button>
     <div class="kv"><span>Dragons</span><b>${S.dragons.length}</b></div><div class="kv"><span>Combats gagnés</span><b>${S.stats.wins}/${S.stats.battles}</b></div><div class="kv"><span>Croisements</span><b>${S.stats.bred}</b></div><div class="kv"><span>Éclosions</span><b>${S.stats.hatched}</b></div>
-    <p class="muted c">Dracolia ${VERSION} · Flanix Games<br>Jeu 100 % gratuit, sans achat. Les gemmes se gagnent en jouant.<br>Graphismes et sons faits en code · police Fredoka (OFL).</p>
+    <p class="muted c">Dracolia ${VERSION} · Flanix Games<br>Jeu 100 % gratuit, sans achat. Les gemmes se gagnent en jouant.<br>Dragons illustrés (art original), décors et sons faits en code · police Fredoka (OFL).</p>
     <button class="btn red" id="stReset">Effacer ma partie</button></div>`);
   m.querySelector('#stSound').onclick = () => { S.sound = !S.sound; emit('sound'); m.remove(); settingsScreen(checkUpdates); };
   m.querySelector('#stCalm').onclick = () => { S.calm = !S.calm; document.body.classList.toggle('calm', !!S.calm); save(); m.remove(); settingsScreen(checkUpdates); };

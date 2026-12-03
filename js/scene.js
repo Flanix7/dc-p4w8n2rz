@@ -144,7 +144,7 @@ export function nestSVG(eggs = []) {
   ${[0, 1, 2, 3, 4].map(i => `<circle cx="${32 + i * 24}" cy="${106 + (i === 0 || i === 4 ? -2 : 0)}" r="11" fill="${cols[i]}" opacity=".35" class="gemglow" style="animation-delay:-${i * .4}s"/><circle cx="${32 + i * 24}" cy="${106 + (i === 0 || i === 4 ? -2 : 0)}" r="6.5" fill="${cols[i]}" stroke="#2E2418" stroke-width="2"/><circle cx="${30 + i * 24}" cy="${104 + (i === 0 || i === 4 ? -2 : 0)}" r="2" fill="#fff" opacity=".8"/>`).join('')}
   <ellipse cx="80" cy="82" rx="64" ry="14" fill="#8A8070" stroke="#2E2418" stroke-width="3"/>
   <ellipse cx="80" cy="80" rx="58" ry="12" fill="url(#${u}n)" stroke="#5A3A10" stroke-width="2.4"/>
-  ${(eggs.length ? eggs : [null, null, null]).slice(0, 3).map((e, i) => `<g transform="translate(${28 + i * 36} ${22 + (i === 1 ? -10 : 0)}) scale(.4)"><g class="${eggs.length ? 'nestegg' : ''}" style="animation-delay:-${i * .7}s">${eggSVG(e, {}).replace('<svg', '<svg width="100" height="120"')}</g></g>`).join('')}
+  ${(eggs.length ? eggs : [null, null, null]).slice(0, 3).map((e, i) => `<g transform="translate(${28 + i * 36} ${22 + (i === 1 ? -10 : 0)}) scale(.4)"><g class="${eggs.length ? 'nestegg' : ''}" style="animation-delay:-${i * .7}s">${eggSVG(e, { plain: true }).replace('<svg', '<svg width="100" height="120"')}</g></g>`).join('')}
   ${straw}</svg>`;
 }
 
@@ -188,11 +188,8 @@ export function arenaBG(w = 'clair') {
   </svg>`;
 }
 export function pedestal(el) {
-  const c = { feu: '#FF6A2B', eau: '#2FA8FF', foudre: '#B45CFF', nature: '#4CC94A' }[el] || '#FF6A2B'; const u = gid();
-  return `<svg viewBox="0 0 120 44" class="ped"><defs><linearGradient id="${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#A8A8B8"/><stop offset="1" stop-color="#5A5A6A"/></linearGradient><radialGradient id="${u}g"><stop offset="0" stop-color="${c}" stop-opacity=".7"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient></defs>
-  <ellipse cx="60" cy="30" rx="56" ry="13" fill="#3E3E4E"/><path d="M4 18 v12 c0 8 112 8 112 0 v-12z" fill="#5A5A6A" stroke="#2A2A3A" stroke-width="2"/>
-  <ellipse cx="60" cy="18" rx="56" ry="13" fill="url(#${u})" stroke="#2A2A3A" stroke-width="2.6"/><ellipse cx="60" cy="18" rx="44" ry="9" fill="url(#${u}g)" class="hglow"/><ellipse cx="60" cy="18" rx="40" ry="8" fill="none" stroke="${c}" stroke-width="2.6"/>
-  ${[0, 1, 2, 3, 4, 5].map(i => { const a = i / 6 * Math.PI * 2; return `<circle cx="${60 + Math.cos(a) * 40}" cy="${18 + Math.sin(a) * 8}" r="2" fill="#fff" opacity=".8"/>`; }).join('')}</svg>`;
+  const k = ['feu', 'eau', 'foudre', 'nature'].includes(el) ? el : 'nature';
+  return `<img class="ped" src="img/ped/${k}.webp" alt="" draggable="false">`;
 }
 
 // ================= Icônes d'attaques =================

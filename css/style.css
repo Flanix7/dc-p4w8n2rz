@@ -586,3 +586,30 @@ h3 small{font-weight:500;color:#9A7A50;font-size:12px}
 .skl svg{flex:none}
 .calm .ambl,.calm .isl-pt{display:none}
 .calm .isl-far,.calm .isl-front,.calm .rays,.calm .hab *,.calm .nest *{animation:none!important}
+/* ===== v0.3 : sprites illustrés ===== */
+.drg.spr image{image-rendering:auto}
+.dr-breath{transform-box:fill-box;transform-origin:50% 100%;animation:drbreath 3.2s ease-in-out infinite;animation-delay:var(--dl,0s)}
+@keyframes drbreath{0%,100%{transform:scale(1,1)}50%{transform:scale(1.012,1.032)}}
+.dr-float{animation:drfloat 3.6s ease-in-out infinite;animation-delay:var(--dl,0s)}
+@keyframes drfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.dr-shadow{transform-box:fill-box;transform-origin:50% 50%;animation:drshadow 3.2s ease-in-out infinite;animation-delay:var(--dl,0s)}
+@keyframes drshadow{50%{transform:scale(.94);opacity:.8}}
+.dr-aura .dr-rays{animation:spin 24s linear infinite}
+.dr-aura circle{animation:hglow 2.6s ease-in-out infinite}
+.sil svg image{filter:brightness(0) opacity(.5)}
+.sil svg .dr-aura{display:none}
+.bped::before{display:none}
+.bpimg{position:absolute;bottom:0;left:-4px;width:140px;height:88px;object-fit:contain;filter:drop-shadow(0 6px 6px rgba(0,0,0,.3))}
+.bped.nop .bpimg{filter:grayscale(.8) brightness(.9);opacity:.85}
+.bped svg.drg{margin-bottom:40px;z-index:1}
+.bped>span{bottom:-6px}
+.bped.pick i{margin-bottom:70px}
+.bped.pick small{bottom:-22px;text-shadow:0 1px 2px #000}
+.bdr .ped{position:absolute;bottom:-18px;left:2px;width:114px;height:72px;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}
+.bart{bottom:22px}
+.egg image{filter:drop-shadow(0 3px 3px rgba(0,0,0,.18))}
+.idrg{width:128px;height:128px;left:70px;top:62px;animation:none}
+.idrg.n1{width:92px;height:92px;left:-6px;top:108px}.idrg.n2{width:84px;height:84px;left:52px;top:128px}.idrg.n3{width:76px;height:76px;left:122px;top:138px}
+.habw.rc .idrg{left:0}.habw.rc .idrg.n1{left:112px}.habw.rc .idrg.n2{left:66px}.habw.rc .idrg.n3{left:0}
+.bdr{width:124px}.bart{left:-8px;width:134px;height:134px;bottom:18px}
+.bslot.e .bart,.bslot.p .bart{animation:none}

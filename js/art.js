@@ -42,16 +42,19 @@ export function runeSVG(rune, s = 40) {
 export { dragonSVG, BODY } from './dragon.js';
 
 // ---------- Œuf ----------
+const EL_ORDER = ['feu', 'eau', 'foudre', 'nature'];
+export function eggKey(spId) {
+  if (!spId) return 'myst'; const sp = DRAGON[spId]; if (sp.legend) return 'legend';
+  return [...sp.els].sort((a, b) => EL_ORDER.indexOf(a) - EL_ORDER.indexOf(b)).join('-');
+}
+// v0.3 : œufs illustrés (img/egg/*.webp)
 export function eggSVG(spId, opt = {}) {
-  const u = 'e' + (UID++); const myst = !spId; const L = myst ? null : DRAGON[spId].look;
-  const a = myst ? (opt.c || '#FFC93D') : L.c1, b = myst ? shade(opt.c || '#FFC93D', -.45) : L.c2, sp = myst ? '#FFF1A8' : L.c4;
+  const k = eggKey(spId); const empty = !spId && opt.c;
   const crack = opt.crack ? `<path d="M30 52 l8 6 6-8 7 7 6-6 8 6 5-5" stroke="#3A2408" stroke-width="2.4" fill="none" stroke-linejoin="round"/>` : '';
-  return `<svg class="egg" viewBox="0 0 100 120" ${opt.size ? `width="${opt.size}" height="${opt.size * 1.2}"` : ''}><defs><radialGradient id="${u}" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="${shade(a, .6)}"/><stop offset=".5" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient></defs>
-  <ellipse cx="50" cy="112" rx="30" ry="6" fill="rgba(0,0,0,.25)"/>
-  <path d="M50 6 C74 6 90 44 90 72 C90 96 72 112 50 112 C28 112 10 96 10 72 C10 44 26 6 50 6Z" fill="url(#${u})" stroke="${shade(b, -.4)}" stroke-width="3"/>
-  ${myst ? `<text x="50" y="84" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="52" fill="#5A3A0A" opacity=".85">?</text>` : `<path d="M22 60 C30 52 38 64 46 56 C54 48 62 62 70 54 C76 50 82 56 86 60" stroke="${sp}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/><circle cx="34" cy="86" r="6" fill="${sp}" opacity=".85"/><circle cx="64" cy="92" r="4.5" fill="${sp}" opacity=".85"/><circle cx="70" cy="34" r="4" fill="${sp}" opacity=".7"/>`}
-  ${crack}
-  <ellipse cx="34" cy="34" rx="8" ry="13" transform="rotate(25 34 34)" fill="#fff" opacity=".55"/></svg>`;
+  return `<svg class="egg${empty ? ' egg-empty' : ''}" viewBox="0 0 100 120" ${opt.size ? `width="${opt.size}" height="${opt.size * 1.2}"` : ''}>
+  <ellipse cx="50" cy="114" rx="30" ry="5" fill="rgba(0,0,0,.25)"/>
+  <image href="img/egg/${k}.webp" x="4" y="0" width="92" height="114" preserveAspectRatio="xMidYMax meet" ${empty ? 'opacity=".35" style="filter:grayscale(1)"' : ''}/>
+  ${!spId && !empty && !opt.plain ? `<text x="50" y="80" text-anchor="middle" font-family="Fredoka,sans-serif" font-weight="700" font-size="44" fill="#8A5A10" opacity=".7">?</text>` : ''}${crack}</svg>`;
 }
 
 export { islandBG, habitatSVG, nestSVG, arenaBG, pedestal, skillIcon } from './scene.js';
