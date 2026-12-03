@@ -1,42 +1,123 @@
 // DRACOLIA — sons : échantillons libres CC0 (web/snd, voir CREDITS.md) + sons générés en code (WebAudio) en secours.
 // Bus : master (coupure) → effets (volume effets) / musique (volume musique, voir music.js).
+// iOS / Android : le contexte n'est débloqué que dans un geste utilisateur (touchstart / pointerdown / click).
 import { S } from './state.js';
-let ctx, master, sfxBus, musBus, rev;
-export const vol = () => (S.vol || (S.vol = { music: .55, sfx: .85 }));
+let ctx, master, sfxBus, musBus, rev, unlocked = false, silentEl;
+export const vol = () => {
+  if (!S.vol || typeof S.vol !== 'object') S.vol = { music: .55, sfx: .85 };
+  if (S.vol.music == null) S.vol.music = .55;
+  if (S.vol.sfx == null) S.vol.sfx = .85;
+  return S.vol;
+};
+export const soundOn = () => S.sound !== false;
 export function A() {
-  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+  if (typeof window === 'undefined') return null;
+  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); } catch (e) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e2) { return null; } }
     master = ctx.createGain(); master.connect(ctx.destination);
-    // compresseur doux pour éviter la saturation
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(master);
     sfxBus = ctx.createGain(); sfxBus.connect(comp); musBus = ctx.createGain(); musBus.connect(comp);
-    // petite réverbération générée (bruit qui décroît) pour la musique
-    rev = ctx.createConvolver(); const len = ctx.sampleRate * 1.6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    rev = ctx.createConvolver(); const len = Math.max(1, Math.floor(ctx.sampleRate * 1.6)), ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     rev.buffer = ir; const rg = ctx.createGain(); rg.gain.value = .22; rev.connect(rg).connect(musBus);
     applyVol();
   }
-  if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
+  if (ctx.state === 'suspended' || ctx.state === 'interrupted') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
   return ctx;
 }
-export function applyVol() { if (!ctx) return; const v = vol(); master.gain.value = S.sound ? 1 : 0; sfxBus.gain.value = v.sfx; musBus.gain.value = v.music * .55; }
+export function applyVol() { if (!ctx) return; const v = vol(); master.gain.value = soundOn() ? 1 : 0; sfxBus.gain.value = v.sfx; musBus.gain.value = v.music * .55; }
 export const buses = () => ({ ctx: A(), mus: musBus, rev });
-// --- échantillons (chargés à la demande, décodés une fois) ---
+export const audioUnlocked = () => unlocked && ctx && ctx.state === 'running';
+
+// URL des samples : relative au module (PWA Pages et APK Capacitor)
+function sndURL(n, ext) {
+  try { if (typeof import.meta !== 'undefined' && import.meta.url) return new URL('../snd/' + n + '.' + ext, import.meta.url).href; } catch (e) { }
+  return new URL('snd/' + n + '.' + ext, (typeof document !== 'undefined' && document.baseURI) || (typeof location !== 'undefined' ? location.href : '')).href;
+}
+async function decodeBuf(c, raw) {
+  const copy = raw.slice(0);
+  try { const p = c.decodeAudioData(copy); if (p && typeof p.then === 'function') return await p; } catch (e) { }
+  return new Promise((res, rej) => { try { c.decodeAudioData(raw.slice(0), res, rej); } catch (e) { rej(e); } });
+}
 const BUF = {}, LOAD = {};
-export function loadSnd(n) { if (BUF[n]) return Promise.resolve(BUF[n]); if (LOAD[n]) return LOAD[n]; const c = A(); if (!c || typeof fetch === 'undefined') return Promise.resolve(null);
-  LOAD[n] = fetch('snd/' + n + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(a => new Promise((res, rej) => c.decodeAudioData(a, res, rej))).then(b => (BUF[n] = b)).catch(() => null); return LOAD[n]; }
+export function loadSnd(n) {
+  if (BUF[n]) return Promise.resolve(BUF[n]);
+  if (LOAD[n]) return LOAD[n];
+  const c = A(); if (!c || typeof fetch === 'undefined') return Promise.resolve(null);
+  LOAD[n] = (async () => {
+    let last;
+    for (const ext of ['mp3', 'm4a']) {
+      try {
+        const r = await fetch(sndURL(n, ext), { cache: 'force-cache' });
+        if (!r.ok) { last = r.status; continue; }
+        const b = await decodeBuf(c, await r.arrayBuffer());
+        if (b && b.length) return (BUF[n] = b);
+      } catch (e) { last = e; }
+    }
+    delete LOAD[n];
+    return null;
+  })();
+  return LOAD[n];
+}
 export const sndBuf = n => BUF[n];
-function smp(n, v = .8, rate = 1, dest) { const c = A(); if (!c || !S.sound) return true; const b = BUF[n]; if (!b) { loadSnd(n); return false; }
-  const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; const g = c.createGain(); g.gain.value = v; s.connect(g).connect(dest || sfxBus); s.start(); return true; }
-addEventListener('pointerdown', () => A(), { once: true });
-if (typeof document!=='undefined' && document.addEventListener) document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });
+function smp(n, v = .8, rate = 1, dest) { const c = A(); if (!c || !soundOn()) return true; const b = BUF[n]; if (!b) { loadSnd(n); return false; }
+  try { const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; const g = c.createGain(); g.gain.value = v; s.connect(g).connect(dest || sfxBus); s.start(); return true; } catch (e) { return false; } }
+
+// --- déblocage iOS / WebView : à chaque geste, pas une seule fois ---
+function beepSilent(c) {
+  try {
+    const b = c.createBuffer(1, 1, c.sampleRate || 22050); const s = c.createBufferSource(); s.buffer = b; const g = c.createGain(); g.gain.value = 0.001; s.connect(g).connect(c.destination); s.start(0);
+  } catch (e) { }
+}
+function htmlUnlock() {
+  try {
+    if (!silentEl && typeof document !== 'undefined') {
+      silentEl = document.createElement('audio');
+      silentEl.setAttribute('playsinline', ''); silentEl.setAttribute('webkit-playsinline', '');
+      silentEl.preload = 'auto'; silentEl.loop = false; silentEl.volume = 0.01;
+      // WAV silencieux (1 échantillon) — pas un <audio> de musique : juste pour débloquer la session iOS
+      silentEl.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+      document.documentElement.appendChild(silentEl);
+    }
+    if (silentEl) { const p = silentEl.play(); if (p && p.catch) p.catch(() => { }); setTimeout(() => { try { silentEl.pause(); silentEl.currentTime = 0; } catch (e) { } }, 80); }
+  } catch (e) { }
+}
+export function unlockAudio(fromGesture = true) {
+  const c = A(); if (!c) return;
+  if (fromGesture) { beepSilent(c); htmlUnlock(); }
+  const after = () => {
+    const nowOk = c.state === 'running';
+    if (nowOk && !unlocked) { unlocked = true; preloadAll(); }
+    if (nowOk) { try { document.dispatchEvent(new CustomEvent('dr-audio-resume', { detail: { first: unlocked } })); } catch (e) { } }
+  };
+  try { const p = c.resume(); if (p && p.then) p.then(after).catch(() => { }); else after(); } catch (e) { after(); }
+}
+function preloadAll() {
+  const all = new Set(); Object.values(SMP).forEach(([n]) => [].concat(n).forEach(x => all.add(x)));
+  ['page', 'tab', 'win', 'm-island', 'm-battle', 'm-boss', 'amb-forest', 'roar1', 'roar2', 'roar3', 'cute1', 'cute2', 'click', 'coin', 'coins'].forEach(x => all.add(x));
+  all.forEach(n => loadSnd(n));
+}
+function bindUnlock() {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  const evs = ['touchstart', 'pointerdown', 'mousedown', 'click', 'keydown'];
+  const on = () => unlockAudio(true);
+  evs.forEach(ev => document.addEventListener(ev, on, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) unlockAudio(false); });
+  addEventListener('pageshow', () => unlockAudio(false));
+  addEventListener('focus', () => unlockAudio(false));
+  // Capacitor : retour au premier plan
+  try { const App = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App; if (App && App.addListener) App.addListener('appStateChange', s => { if (s.isActive) unlockAudio(false); }); } catch (e) { }
+  document.addEventListener('resume', () => unlockAudio(false));
+}
+bindUnlock();
+
 function tone(f, d = .12, type = 'sine', v = .18, t0 = 0, slide = 0, dest) {
-  const c = A(); if (!c || !S.sound) return; const t = c.currentTime + t0; const o = c.createOscillator(), g = c.createGain();
+  const c = A(); if (!c || !soundOn()) return; const t = c.currentTime + t0; const o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, f * slide), t + d);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + d);
   o.connect(g).connect(dest || sfxBus); o.start(t); o.stop(t + d + .05);
 }
 function noise(d = .2, v = .2, t0 = 0, hp = 800, lp = 6000) {
-  const c = A(); if (!c || !S.sound) return; const t = c.currentTime + t0; const b = c.createBuffer(1, c.sampleRate * d, c.sampleRate); const a = b.getChannelData(0);
+  const c = A(); if (!c || !soundOn()) return; const t = c.currentTime + t0; const b = c.createBuffer(1, c.sampleRate * d, c.sampleRate); const a = b.getChannelData(0);
   for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * (1 - i / a.length);
   const s = c.createBufferSource(); s.buffer = b; const f1 = c.createBiquadFilter(); f1.type = 'highpass'; f1.frequency.value = hp; const f2 = c.createBiquadFilter(); f2.type = 'lowpass'; f2.frequency.value = lp;
   const g = c.createGain(); g.gain.value = v; s.connect(f1).connect(f2).connect(g).connect(sfxBus); s.start(t);
@@ -76,10 +157,7 @@ const SMP = { tap: ['click', .5], coins: ['coins', .8], coin: ['coin', .7], hit:
 for (const [k, [n, v, mix]] of Object.entries(SMP)) { const f = sfx[k]; sfx[k] = (...a) => { const nn = Array.isArray(n) ? n[Math.floor(Math.random() * n.length)] : n; const ok = smp(nn, v, .94 + Math.random() * .12); if (!ok || mix) return f(...a); }; }
 sfx.roar = () => smp(['roar1', 'roar2', 'roar3', 'cute1', 'cute2'][Math.floor(Math.random() * 5)], .7, 1.05 + Math.random() * .2) || sfx.pop();
 sfx.page = () => smp('page', .5) || sfx.tap();
-if (typeof addEventListener !== 'undefined') addEventListener('pointerdown', () => { const all = new Set(); Object.values(SMP).forEach(([n]) => [].concat(n).forEach(x => all.add(x))); ['page', 'tab', 'win'].forEach(x => all.add(x)); all.forEach(loadSnd); }, { once: true });
-// vibrations associées à certains sons (Android)
 const HAP = { coins: 15, buy: 12, error: [20, 30, 20], hatch: [30, 50, 80], legend: [50, 50, 100, 50, 150], level: [20, 40, 20], breed: 25, quest: [15, 30, 15] };
 for (const [k, p] of Object.entries(HAP)) { const f = sfx[k]; sfx[k] = (...a) => { buzz(p); return f(...a); }; }
 export const elSfx = el => ({ feu: sfx.fire, eau: sfx.water, foudre: sfx.zap, nature: sfx.leaf }[el] || sfx.hit)();
-// vibrations (Android / navigateurs compatibles), désactivables dans les réglages
 export function buzz(p = 20) { if (S.haptic === false || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }

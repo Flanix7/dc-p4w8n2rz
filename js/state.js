@@ -32,6 +32,8 @@ export function migrate(o, f = fresh()) {
   for (const k of ['mats', 'titles', 'pets', 'worlds', 'wh', 'dishes', 'hints', 'ev', 'wb', 'mg', 'trades', 'story', 'codexClaim']) if (!o[k] || typeof o[k] !== 'object') o[k] = { ...f[k] };
   if (!Array.isArray(o.exps)) o.exps = []; o.titles.novice = 1; o.worlds.aube = 1;
   for (const d of o.dragons) { if (!d.star) d.star = 0; if (!Array.isArray(d.runes)) d.runes = [null, null]; }
+  if (o.sound == null) o.sound = true;
+  if (!o.vol) o.vol = { music: .55, sfx: .85 };
   if (!o.v5) { o.v5 = 1; if (o.story) for (let c = 0; c < 3; c++) if (Object.keys(o.stages || {}).some(i => +i >= c * 10)) o.story['c' + c] = 1; }
   return o;
 }

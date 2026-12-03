@@ -21,7 +21,7 @@ const THEMES = {
     mel: [62, 0, 65, 62, 69, 0, 68, 69, 62, 0, 65, 62, 70, 69, 65, 0, 58, 62, 65, 70, 69, 65, 62, 0, 60, 64, 67, 72, 70, 67, 64, 60,
       74, 0, 72, 70, 69, 0, 65, 62, 74, 0, 77, 74, 81, 0, 77, 74, 70, 69, 67, 65, 62, 0, 58, 62, 61, 64, 69, 0, 73, 0, 0, 0] },
 };
-let cur = null, step = 0, next = 0, timer = null, out = null;
+let cur = null, step = 0, next = 0, timer = null, out = null, lastName = null;
 function note(c, dest, f, t, d, type, v, att = .01) {
   const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0005, t + d);
@@ -49,7 +49,7 @@ function schedule() {
   }
 }
 export function playMusic(name) {
-  if (name === cur) return; cur = name; const b = buses(); if (!b.ctx) { cur = null; return; }
+  if (name === cur) return; if (name) lastName = name; cur = name; const b = buses(); if (!b.ctx) { cur = null; return; }
   // fondu : ancien bus vers 0, nouveau bus
   if (out) { const o = out; o.gain.setTargetAtTime(0, b.ctx.currentTime, .25); setTimeout(() => { try { o.disconnect(); o.rev.disconnect(); } catch (e) { } }, 1500); out = null; }
   if (!name) return;
@@ -75,5 +75,17 @@ export function jingle(kind) {
   }
 }
 export const musicName = () => cur;
-// démarre la musique de l'île au premier contact (les navigateurs bloquent le son avant)
-addEventListener('pointerdown', () => { A(); if (!cur) playMusic(window.__inBattle ? 'battle' : 'island'); }, { once: true });
+function kickMusic() {
+  A();
+  const want = window.__inBattle ? 'battle' : (lastName || cur || 'island');
+  if (!cur) { playMusic(want); return; }
+  // après mise en arrière-plan, les BufferSource iOS/Android sont souvent morts : on relance la piste
+  if (out && out.file) {
+    try { out.file.start; } catch (e) { const n = cur; cur = null; playMusic(n); return; }
+  }
+}
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('dr-audio-resume', () => kickMusic());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) kickMusic(); });
+  addEventListener('pageshow', ev => { if (ev.persisted || !cur) kickMusic(); });
+}

@@ -341,7 +341,7 @@ export function friendsScreen() {
 // ================= Réglages =================
 export function settingsScreen(checkUpdates) {
   const m = sheet('Réglages', `<div class="settings">
-    <button class="btn soft big" id="stSound">Son : ${S.sound ? 'activé' : 'coupé'}</button>
+    <button class="btn soft big" id="stSound">Son : ${S.sound !== false ? 'activé' : 'coupé'}</button>
     <div class="vols"><label>Musique<input type="range" min="0" max="100" value="${Math.round(vol().music * 100)}" id="vMus"></label><label>Effets<input type="range" min="0" max="100" value="${Math.round(vol().sfx * 100)}" id="vSfx"></label></div>
     <button class="btn soft big" id="stHap">Vibrations : ${S.haptic === false ? 'coupées' : 'activées'}</button>
     <button class="btn soft big" id="stCalm">Animations : ${S.calm ? 'réduites' : 'complètes'}</button>

@@ -1,8 +1,8 @@
 {
- "web": "0.5.0",
- "build": "mx7f15sk",
+ "web": "0.5.1",
+ "build": "mx7gpcmb",
  "files": {
-  "css/style.css": "a6aec96d37",
+  "css/style.css": "5332726b61",
   "fonts/OFL-Fredoka.txt": "da76025b0f",
   "fonts/fredoka-latin-500-normal.woff2": "d0feaff862",
   "fonts/fredoka-latin-600-normal.woff2": "f56ba4069e",
@@ -94,11 +94,11 @@
   "img/splash.jpg": "98e20363ee",
   "index.html": "685c9f2c47",
   "js/art.js": "24629690fe",
-  "js/audio.js": "521d907bec",
+  "js/audio.js": "bfa4de7b45",
   "js/battle.js": "b9911cb81c",
   "js/cloud.js": "21968111ba",
   "js/config.js": "b60d0eccd2",
-  "js/data.js": "f59ebda60f",
+  "js/data.js": "0812e94332",
   "js/dragon.js": "b2ccbb2ec6",
   "js/extras.js": "0ab9fde422",
   "js/games.js": "edce3e6e24",
@@ -107,15 +107,15 @@
   "js/kit.js": "07537637e0",
   "js/main.js": "b39906bb2c",
   "js/modes.js": "c92291f0c7",
-  "js/music.js": "2ee094e349",
+  "js/music.js": "ac48140380",
   "js/notify.js": "19750540d0",
   "js/quests.js": "089cb10ee8",
   "js/scene.js": "b0bfa217db",
-  "js/screens.js": "4d0340c69f",
+  "js/screens.js": "b4b989c28e",
   "js/social.js": "dd9ebd1929",
   "js/social5.js": "2af297b2bc",
-  "js/state.js": "74500aa8f3",
-  "js/tutorial.js": "afb09ef0a4",
+  "js/state.js": "31e1601a1d",
+  "js/tutorial.js": "3e5f33c4dd",
   "js/ui.js": "758219d070",
   "js/update.js": "9853bfe910",
   "manifest.webmanifest": "f339536d42",
@@ -146,9 +146,9 @@
   "snd/win.mp3": "d069468c08"
  },
  "apk": {
-  "versionCode": 5,
-  "versionName": "0.5.0",
+  "versionCode": 6,
+  "versionName": "0.5.1",
   "url": "",
-  "notes": "v0.5 : évolutions, étoiles, Tour infinie, arène, clans, mondes, événements, vrais sons."
+  "notes": "v0.5.1 : sons réparés (iOS/Android) et tutoriel recalé sur les bons boutons."
  }
 }

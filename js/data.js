@@ -1,5 +1,5 @@
 // DRACOLIA — données du jeu (dragons, compétences, croisements, combats, économie).
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 
 export const ELEMENTS = {
   feu:    { n: 'Feu',    c: '#FF6A2B', d: '#B8260E', l: '#FFC46B' },

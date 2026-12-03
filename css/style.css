@@ -966,3 +966,21 @@ textarea.code{height:84px;resize:none;word-break:break-all}
 .stchip.s1{-webkit-text-stroke:.6px #6A3410}.stchip.s2{color:#DCE6F6;-webkit-text-stroke:.7px #4A5A7A}.stchip.s3{-webkit-text-stroke:.6px #8A5A00}
 .dg .stchip{font-size:16px}
 .arena-h{display:flex;gap:10px;align-items:center;margin-bottom:8px}.arena-h small{display:block;color:#8A6A4A;font-size:12px}.arena-h b{font-size:17px}
+
+/* ----- tutoriel v0.5.1 : projecteur calé sur la cible ----- */
+#tuspot{position:fixed;inset:0;z-index:298;pointer-events:none}
+#tuspot.hidden{display:none}
+#tuspot .tu-mask{position:absolute;background:rgba(8,16,40,.62);pointer-events:auto;z-index:1}
+#tuspot .tu-cut{position:absolute;z-index:2;pointer-events:none;box-shadow:0 0 0 2px rgba(255,226,92,.95),0 0 28px rgba(255,210,63,.8);transition:left .18s,top .18s,width .18s,height .18s}
+#turing{position:fixed;z-index:299;pointer-events:none;border-radius:18px;transition:left .18s cubic-bezier(.2,1,.3,1),top .18s cubic-bezier(.2,1,.3,1),width .18s,height .18s}
+#turing.hidden{display:none}
+#turing i{position:absolute;inset:-3px;border:3.5px solid #FFE45C;border-radius:inherit;box-shadow:0 0 0 3px rgba(255,154,46,.55),0 0 22px #FFD23F;animation:turing 1s ease-in-out infinite;pointer-events:none}
+#turing.pulse i{animation:tupulse .35s ease-out}
+@keyframes tupulse{0%{transform:scale(1);opacity:1}50%{transform:scale(1.16);opacity:.7}100%{transform:scale(1);opacity:1}}
+.tu-hand{position:absolute;right:-6px;bottom:-28px;font-size:32px;animation:tuhand .8s ease-in-out infinite;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45));transform-origin:20% 20%}
+@keyframes tuhand{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-8px,-12px) scale(.9)}}
+#tuto{position:fixed;left:0;right:0;bottom:calc(var(--sab, 0px) + 108px);z-index:301;display:flex;justify-content:center;pointer-events:none;transition:bottom .3s,top .3s}
+#tuto.top{bottom:auto;top:calc(var(--sat, 0px) + 86px)}
+#tuto.mid{bottom:auto;top:12vh}
+#tuto.mini{opacity:0;pointer-events:none!important;visibility:hidden}
+#tuto .tu-b{pointer-events:auto}
