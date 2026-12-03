@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Dracolia</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#2E8BEA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dracolia">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="splash"><div class="sp-img"><img src="img/splash.jpg" alt=""><span class="ca">Concept art</span></div><h1 class="logo">Dracolia</h1><p>Chargement de l'île…</p></div>
+<div id="app">
+  <div id="islWrap"><div id="isl"></div></div>
+  <header id="hud">
+    <button id="lvlB" class="lvlb" aria-label="Niveau"><span id="xpRing" class="ring"></span><b id="lvlVal">1</b></button>
+    <div class="pills">
+      <div class="pill" id="goldPill"><span class="pi" id="icGold"></span><b id="goldVal">0</b></div>
+      <div class="pill" id="gemPill"><span class="pi" id="icGem"></span><b id="gemVal">0</b></div>
+      <div class="pill" id="foodPill"><span class="pi" id="icFood"></span><b id="foodVal">0</b></div>
+    </div>
+  </header>
+  <div id="side"><button class="rb" id="btnDaily" aria-label="Récompense du jour"></button><button class="rb" id="btnFriends" aria-label="Amis"></button><button class="rb" id="btnSound" aria-label="Son"></button><button class="rb" id="btnGear" aria-label="Réglages"></button></div>
+  <nav id="nav">
+    <button data-n="market"><span class="nb"></span><b>Marché</b></button>
+    <button data-n="breed"><span class="nb"></span><b>Croisement</b></button>
+    <button data-n="hatch"><span class="nb"></span><b>Couveuse</b><i class="ndot hidden" id="hatchDot"></i></button>
+    <button data-n="battle"><span class="nb"></span><b>Combat</b></button>
+    <button data-n="album"><span class="nb"></span><b>Album</b></button>
+  </nav>
+</div>
+<div id="battle" class="battle"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,280 @@
+// DRACOLIA — combats 3 contre 3 au tour par tour.
+// Énergie + recharge, vitesse et barre d'ordre des tours, statuts, cycle des éléments,
+// combos d'équipe, jauge d'ultime, météo d'arène, runes.
+import { DRAGON, SKILLS, ULTS, ULT_NAMES, COMBOS, STATUS, WEATHER, STAGES, ELEMENTS, elemMult, RUNES } from './data.js';
+import { S, D, stats, addXP, addRune, emit } from './state.js';
+import { dragonSVG, elIcon, arenaBG, pedestal, ICON, runeSVG } from './art.js';
+import { sfx, elSfx } from './audio.js';
+import { modal, toast, $, h, sleep } from './ui.js';
+
+const EN_MAX = 10, EN_START = 3, EN_TURN = 2, EN_RECH = 3;
+const rnd = Math.random;
+
+function mkUnit(side, i, sp, lvl, d) {
+  const base = d ? stats(d) : stats({ sp, lvl, runes: [] });
+  return { side, i, sp, lvl, uid: d?.uid, n: DRAGON[sp].n, els: DRAGON[sp].els, max: base.hp, hp: base.hp, atk: base.atk, def: base.def, spd: base.spd,
+    en: EN_START, ult: 0, ct: rnd() * 20, st: {}, procs: base.procs, regen: base.regen, ultRate: 1 + base.ult, guard: false, alive: true, skills: DRAGON[sp].sk.slice() };
+}
+export function makeBattle(stageIdx, teamUids) {
+  const st = STAGES[stageIdx]; const W = WEATHER[st.w];
+  const P = teamUids.map((u, i) => { const d = D(u); return mkUnit('p', i, d.sp, d.lvl, d); });
+  const E = st.foes.map(([sp, lvl], i) => mkUnit('e', i, sp, lvl + (st.boss && i === 1 ? 1 : 0)));
+  if (st.boss) E.forEach(u => { u.max = Math.round(u.max * 1.2); u.hp = u.max; });
+  return { stageIdx, st, W, wk: st.w, P, E, all: [...P, ...E], log: [], turn: 0, over: false };
+}
+const effSpd = (B, u) => u.spd * (u.st.paralysie ? .7 : 1) * (B.W.spd || 1);
+function advance(B) {
+  const alive = B.all.filter(u => u.alive);
+  let best = null, bt = Infinity;
+  for (const u of alive) { const t = (100 - u.ct) / effSpd(B, u); if (t < bt) { bt = t; best = u; } }
+  for (const u of alive) u.ct += effSpd(B, u) * bt;
+  best.ct = 100; return best;
+}
+export function predictOrder(B, n = 7) {
+  const sim = B.all.filter(u => u.alive).map(u => ({ u, ct: u.ct, s: effSpd(B, u) })); const out = [];
+  if (B.cur) { out.push(B.cur); const c = sim.find(x => x.u === B.cur); if (c) c.ct -= 100; }
+  while (out.length < n && sim.length) { let best = null, bt = Infinity; for (const x of sim) { const t = (100 - x.ct) / x.s; if (t < bt) { bt = t; best = x; } } for (const x of sim) x.ct += x.s * bt; out.push(best.u); best.ct -= 100; }
+  return out;
+}
+const foesOf = (B, u) => (u.side === 'p' ? B.E : B.P).filter(x => x.alive);
+const alliesOf = (B, u) => (u.side === 'p' ? B.P : B.E).filter(x => x.alive);
+export function comboFor(B, u) {
+  const team = alliesOf(B, u);
+  for (const c of COMBOS) { if (u.sp === c.a || u.sp === c.b) { const other = u.sp === c.a ? c.b : c.a; const p = team.find(x => x !== u && x.sp === other); if (p) return { ...c, partner: p, combo: true }; } }
+  return null;
+}
+
+// ---------- Résolution ----------
+function stChance(B, st, ch) { return Math.min(1, ch * ((B.W.st && B.W.st[st]) || 1)); }
+function applyStatus(B, tgt, fx, out) {
+  if (!fx || !tgt.alive) return; if (rnd() > stChance(B, fx.st, fx.ch)) return;
+  if (fx.st === 'poison') { const p = tgt.st.poison; tgt.st.poison = { t: Math.max(fx.t, p ? p.t : 0), stack: p ? Math.min(4, p.stack + 1) : 1 }; }
+  else tgt.st[fx.st] = { t: fx.t };
+  out.push({ kind: 'status', u: tgt, status: fx.st });
+}
+function dmgCalc(B, a, t, sk) {
+  const boost = a.st.boost ? 1.35 : 1; const m = elemMult(sk.el, t.els); const w = (B.W.mod[sk.el] || 1);
+  const crit = rnd() < .08; let d = sk.pow * (2 * a.atk * boost / (a.atk * boost + t.def)) * 1.1 * m * w * (crit ? 1.5 : 1) * (.9 + rnd() * .2) * (t.guard ? .72 : 1);
+  return { d: Math.max(1, Math.round(d)), m, crit };
+}
+function dealDamage(B, a, t, amount) {
+  let d = amount; if (t.st.bouclier) { const ab = Math.min(t.st.bouclier.amt, d); t.st.bouclier.amt -= ab; d -= ab; if (t.st.bouclier.amt <= 0) delete t.st.bouclier; }
+  t.hp = Math.max(0, t.hp - d); if (a) { a.ult = Math.min(100, a.ult + amount / t.max * 55 * a.ultRate); }
+  t.ult = Math.min(100, t.ult + amount / t.max * 45 * t.ultRate);
+  if (t.hp <= 0) { t.alive = false; t.st = {}; }
+  return d;
+}
+function heal(B, t, frac) { const v = Math.round(t.max * frac * (B.W.heal || 1)); const real = Math.min(v, t.max - t.hp); t.hp += real; return real; }
+// Exécute une action : renvoie la liste d'événements à animer.
+export function act(B, a, action, target) {
+  const ev = []; let sk;
+  a.guard = false;
+  if (action === 'recharge') { a.en = Math.min(EN_MAX, a.en + EN_RECH); a.guard = true; ev.push({ kind: 'recharge', a }); a.ult = Math.min(100, a.ult + 6 * a.ultRate); return { sk: { n: 'Recharge', el: a.els[0] }, ev }; }
+  if (action === 'ult') { const U = ULTS[a.els[0]]; sk = { ...U, n: ULT_NAMES[a.sp] || U.n, ult: true }; a.ult = 0; }
+  else if (action === 'combo') { const c = comboFor(B, a); sk = c; a.en -= c.cost; c.partner.en = Math.max(0, c.partner.en - 2); }
+  else { sk = { ...SKILLS[action], id: action }; a.en -= sk.cost; a.ult = Math.min(100, a.ult + 8 * a.ultRate); }
+  const foes = foesOf(B, a), allies = alliesOf(B, a);
+  let targets = [];
+  if (sk.tgt === 'one') targets = [target && target.alive ? target : foes[0]];
+  else if (sk.tgt === 'all') targets = foes;
+  else if (sk.tgt === 'self') targets = [a];
+  else if (sk.tgt === 'allies') targets = allies;
+  for (const t of targets) {
+    if (!t) continue;
+    if (sk.pow > 0 && t.side !== a.side) {
+      const r = dmgCalc(B, a, t, sk); const real = dealDamage(B, a, t, r.d);
+      ev.push({ kind: 'dmg', a, u: t, d: r.d, real, m: r.m, crit: r.crit, el: sk.el });
+      if (t.alive) { applyStatus(B, t, sk.fx, ev); for (const p of a.procs) applyStatus(B, t, p, ev); }
+      if (!t.alive) ev.push({ kind: 'ko', u: t });
+    }
+  }
+  const supTargets = (sk.tgt === 'one' || sk.tgt === 'all') ? allies : targets;
+  if (sk.heal) for (const t of supTargets) { const v = heal(B, t, sk.heal); if (v) ev.push({ kind: 'heal', u: t, v }); }
+  if (sk.shield) for (const t of supTargets) { const amt = Math.round(t.max * sk.shield); t.st.bouclier = { amt: (t.st.bouclier?.amt || 0) + amt, t: 3 }; ev.push({ kind: 'shield', u: t, v: amt }); }
+  if (sk.fx && sk.pow === 0) for (const t of targets) applyStatus(B, t, sk.fx, ev);
+  return { sk, ev, targets };
+}
+// Début de tour : énergie, dégâts sur la durée, statuts qui font passer le tour.
+export function startTurn(B, u) {
+  const ev = []; u.en = Math.min(EN_MAX, u.en + EN_TURN);
+  if (u.st.brulure) { const d = dealDamage(B, null, u, Math.round(u.max * .06)); ev.push({ kind: 'dot', u, d, st: 'brulure' }); }
+  if (u.alive && u.st.poison) { const d = dealDamage(B, null, u, Math.round(u.max * .035 * u.st.poison.stack)); u.st.poison.stack = Math.min(4, u.st.poison.stack + 1); ev.push({ kind: 'dot', u, d, st: 'poison' }); }
+  if (u.alive && u.st.soin) { const v = heal(B, u, .08); if (v) ev.push({ kind: 'heal', u, v }); }
+  if (u.alive && u.regen) { const v = heal(B, u, u.regen); if (v) ev.push({ kind: 'heal', u, v }); }
+  if (!u.alive) { ev.push({ kind: 'ko', u }); return { ev, skip: true }; }
+  let skip = false;
+  if (u.st.gel) { skip = 'gel'; delete u.st.gel; }
+  else if (u.st.paralysie && rnd() < .35) skip = 'paralysie';
+  return { ev, skip };
+}
+export function endTurn(B, u) {
+  for (const k of Object.keys(u.st)) { if (k === 'gel') continue; u.st[k].t--; if (u.st[k].t <= 0) delete u.st[k]; }
+  u.ct -= 100;
+}
+export function checkEnd(B) { if (!B.E.some(u => u.alive)) return 'win'; if (!B.P.some(u => u.alive)) return 'lose'; return null; }
+// IA simple mais pas bête : avantage d'élément, soins quand l'équipe souffre, ultime dès que prête.
+export function aiChoose(B, u) {
+  if (u.ult >= 100) return { action: 'ult' };
+  const foes = foesOf(B, u), allies = alliesOf(B, u);
+  const bestT = el => foes.slice().sort((a, b) => (elemMult(el, b.els) - elemMult(el, a.els)) || (a.hp / a.max - b.hp / b.max))[0];
+  const c = comboFor(B, u); let best = { action: 'recharge', score: u.en < 3 ? 30 : 5 };
+  const consider = (action, sk) => {
+    if (u.en < sk.cost) return; let sc = 0;
+    if (sk.pow) { const t = sk.tgt === 'one' ? bestT(sk.el) : null; const ts = t ? [t] : foes; sc = ts.reduce((a, x) => a + sk.pow * elemMult(sk.el, x.els) * (B.W.mod[sk.el] || 1) * (x.hp / x.max < .3 ? 1.3 : 1), 0); if (sk.fx) sc += 12; best = sc > best.score ? { action, target: t, score: sc } : best; }
+    else { const hurt = allies.filter(x => x.hp / x.max < .55).length; if (sk.heal) sc = hurt * 45; if (sk.shield) sc = Math.max(sc, (sk.tgt === 'self' ? (u.hp / u.max < .6 ? 50 : 10) : 25)); if (sk.fx?.st === 'boost') sc = u.st.boost ? 0 : 45; sc *= .9 + rnd() * .3; if (sc > best.score) best = { action, score: sc }; }
+  };
+  for (const id of u.skills) consider(id, SKILLS[id]);
+  if (c && u.en >= c.cost) consider('combo', c);
+  return best;
+}
+
+// ================= Interface =================
+let B = null, busy = false, pick = null, onDone = null;
+const unitEl = u => $(`#bt-${u.side}${u.i}`);
+export function openBattle(stageIdx, teamUids, done) {
+  B = makeBattle(stageIdx, teamUids); onDone = done; busy = false; pick = null;
+  const root = $('#battle'); root.className = 'battle on w-' + B.wk;
+  root.innerHTML = `${arenaBG()}<div class="wfx"></div>
+  <div class="bt-top"><button class="b-quit" id="btQuit">✕</button><div class="b-title"><b>${B.st.n}</b><span class="wchip">${B.W.n}</span></div><button class="b-info" id="btInfo">?</button></div>
+  <div class="order" id="btOrder"></div>
+  <div class="row foes">${B.E.map(u => slot(u)).join('')}</div>
+  <div class="b-log" id="btLog"></div>
+  <div class="row mine">${B.P.map(u => slot(u)).join('')}</div>
+  <div class="panel" id="btPanel"></div><div class="ultfx" id="ultfx"></div>`;
+  $('#btQuit').onclick = async () => { if (await modal({ title: 'Abandonner ?', sub: 'Tu perdras ce combat.', actions: [{ label: 'Abandonner', cls: 'red', value: 1 }, { label: 'Continuer', cls: 'soft', value: 0 }] })) finish('lose'); };
+  $('#btInfo').onclick = helpModal;
+  for (const u of B.all) unitEl(u).onclick = () => tapUnit(u);
+  refresh(); setTimeout(loop, 600);
+  log(`Météo : ${B.W.n}. ${B.W.d}`);
+}
+function slot(u) {
+  return `<div class="bslot ${u.side}" id="bt-${u.side}${u.i}"><div class="bbar"><span class="bel">${u.els.map(e => elIcon(e, 18)).join('')}</span><div class="hp"><i></i><em></em></div><span class="blv">${u.lvl}</span></div>
+  ${u.side === 'p' ? '<div class="en"><i></i></div><div class="ug"><i></i></div>' : ''}<div class="sts"></div>
+  <div class="bdr">${pedestal(u.els[0])}<div class="bart">${dragonSVG(u.sp, { flip: u.side === 'e' })}</div></div><div class="bnm">${u.n}</div></div>`;
+}
+function refresh() {
+  for (const u of B.all) {
+    const el = unitEl(u); el.classList.toggle('ko', !u.alive); el.classList.toggle('cur', B.cur === u);
+    el.querySelector('.hp i').style.width = (u.hp / u.max * 100) + '%'; el.querySelector('.hp em').textContent = `${Math.ceil(u.hp)}/${u.max}`;
+    el.querySelector('.hp').classList.toggle('low', u.hp / u.max < .3);
+    if (u.side === 'p') { el.querySelector('.en i').style.width = (u.en / EN_MAX * 100) + '%'; el.querySelector('.en').dataset.v = u.en; el.querySelector('.ug i').style.width = u.ult + '%'; el.querySelector('.ug').classList.toggle('full', u.ult >= 100); }
+    el.querySelector('.sts').innerHTML = Object.keys(u.st).map(k => `<span class="st st-${k}" title="${STATUS[k].n}">${stGlyph(k)}<b>${k === 'poison' ? 'x' + u.st[k].stack : k === 'bouclier' ? '' : u.st[k].t}</b></span>`).join('');
+  }
+  const ord = predictOrder(B, 7);
+  $('#btOrder').innerHTML = `<span class="olab">Ordre</span>` + ord.map((u, i) => `<span class="ob ${u.side} ${i === 0 ? 'now' : ''}">${dragonSVG(u.sp, { flip: u.side === 'e' })}</span>`).join('');
+}
+const stGlyph = k => ({ brulure: '🔥', gel: '❄', paralysie: '⚡', poison: '☠', bouclier: '🛡', soin: '✚', boost: '▲' }[k]);
+function log(t) { const l = $('#btLog'); if (!l) return; l.innerHTML = `<span>${t}</span>`; }
+function panel() {
+  const u = B.cur, p = $('#btPanel');
+  if (!u || u.side !== 'p' || busy) { p.innerHTML = `<div class="wait">${u && u.side === 'e' ? 'Tour de l\'adversaire…' : ''}</div>`; return; }
+  const c = comboFor(B, u);
+  p.innerHTML = `<div class="pnm"><b>${u.n}</b><span class="enlab">${ICON.bolt(16)} ${u.en}/${EN_MAX}</span><span class="hint" id="btHint">${pick ? 'Choisis une cible ↑' : 'Choisis une attaque'}</span></div>
+  <div class="skills">${u.skills.map(id => { const s = SKILLS[id]; const E = ELEMENTS[s.el]; return `<button class="sk ${u.en < s.cost ? 'off' : ''} ${pick === id ? 'sel' : ''}" data-a="${id}" style="--c:${E.c};--d:${E.d}"><span class="ski">${elIcon(s.el, 30)}</span><span class="skn">${s.n}</span><span class="skc">${s.cost ? s.cost + '⚡' : 'gratuit'}</span></button>`; }).join('')}</div>
+  <div class="acts"><button class="ac rech" data-a="recharge">Recharger<small>+${EN_RECH}⚡ et garde</small></button>
+  ${c ? `<button class="ac duo ${u.en < c.cost ? 'off' : ''}" data-a="combo">Duo : ${c.n}<small>avec ${c.partner.n} · ${c.cost}⚡</small></button>` : `<button class="ac duo off" data-a="none">Duo<small>aucun partenaire</small></button>`}
+  <button class="ac ult ${u.ult >= 100 ? 'ready' : 'off'}" data-a="ult">ULTIME<small>${u.ult >= 100 ? ULT_NAMES[u.sp] : Math.floor(u.ult) + ' %'}</small></button></div>`;
+  p.querySelectorAll('[data-a]').forEach(b => b.onclick = () => choose(b.dataset.a, b));
+  // appui long = description
+  p.querySelectorAll('.sk').forEach(b => { let t; b.onpointerdown = () => { t = setTimeout(() => { const s = SKILLS[b.dataset.a]; toast(`${s.n} : ${s.d}`); }, 450); }; b.onpointerup = b.onpointerleave = () => clearTimeout(t); });
+}
+function choose(a, btn) {
+  const u = B.cur; if (busy || !u || u.side !== 'p') return; sfx.tap();
+  if (a === 'none') return toast('Mets les bons duos dans ton équipe pour débloquer une attaque commune (voir l\'Album).');
+  if (a === 'ult') { if (u.ult < 100) return toast('La jauge d\'ultime se remplit en attaquant et en encaissant.'); return doAct(u, 'ult'); }
+  if (a === 'recharge') return doAct(u, 'recharge');
+  if (a === 'combo') { const c = comboFor(B, u); if (u.en < c.cost) return toast('Pas assez d\'énergie.'); return doAct(u, 'combo'); }
+  const s = SKILLS[a]; if (u.en < s.cost) { sfx.error(); return toast(`Il faut ${s.cost} ⚡. Recharge ou attends le prochain tour.`); }
+  $('#btHint') && ($('#btHint').textContent = s.d);
+  if (s.tgt === 'one') { const foes = foesOf(B, u); if (foes.length === 1) return doAct(u, a, foes[0]); pick = a; panel(); $('#btHint').textContent = `${s.d} · Touche une cible ↑`; document.querySelectorAll('.bslot.e:not(.ko)').forEach(e => e.classList.add('tgt')); return; }
+  doAct(u, a);
+}
+function tapUnit(u) {
+  if (pick && u.side === 'e' && u.alive) { const a = pick; pick = null; document.querySelectorAll('.tgt').forEach(e => e.classList.remove('tgt')); return doAct(B.cur, a, u); }
+  // fiche rapide
+  const s = Object.keys(u.st).map(k => `<b>${STATUS[k].n}</b> : ${STATUS[k].d}`).join('<br>') || 'Aucun statut';
+  toast(`${u.n} niv. ${u.lvl} · ${u.els.map(e => ELEMENTS[e].n).join('/')} · VIT ${effSpd(B, u).toFixed(1)}<br>${s}`);
+}
+async function loop() {
+  if (!B || B.over) return;
+  const r = checkEnd(B); if (r) return finish(r);
+  const u = advance(B); B.cur = u; B.turn++; refresh();
+  const t = startTurn(B, u); await animate(t.ev); refresh();
+  let r2 = checkEnd(B); if (r2) return finish(r2);
+  if (t.skip) { log(`${u.n} ${t.skip === 'gel' ? 'est gelé et passe son tour !' : t.skip === 'paralysie' ? 'est paralysé !' : 'est K.O.'}`); if (t.skip !== true) { pop(u, t.skip === 'gel' ? 'Gelé !' : 'Paralysé !', 'stx'); } await sleep(800); if (u.alive) endTurn(B, u); return loop(); }
+  if (u.side === 'p') { busy = false; panel(); return; }
+  busy = true; panel(); await sleep(650);
+  const c = aiChoose(B, u); await run(u, c.action, c.target);
+}
+async function doAct(u, a, target) { busy = true; pick = null; document.querySelectorAll('.tgt').forEach(e => e.classList.remove('tgt')); panel(); await run(u, a, target); }
+async function run(u, a, target) {
+  const res = act(B, u, a, target);
+  log(`<b>${u.n}</b> ${a === 'recharge' ? 'se recharge et se met en garde.' : `utilise <b>${res.sk.n}</b> !`}`);
+  if (a === 'ult' || a === 'combo') await ultShow(u, res.sk, a === 'combo' ? comboFor(B, u)?.partner || null : null);
+  const ue = unitEl(u); ue.classList.add('lunge-' + u.side); setTimeout(() => ue.classList.remove('lunge-' + u.side), 450);
+  if (a !== 'recharge') elSfx(res.sk.el); else sfx.shield();
+  await sleep(220);
+  if (res.targets && res.sk.pow > 0) for (const t of res.targets) if (t && t.side !== u.side) shot(u, t, res.sk.el, res.sk.tgt === 'all' || res.sk.ult);
+  await sleep(res.sk.pow > 0 ? 330 : 100);
+  await animate(res.ev); refresh(); await sleep(450);
+  endTurn(B, u); B.cur = null; loop();
+}
+async function animate(ev) {
+  for (const e of ev) {
+    if (e.kind === 'dmg') { const el = unitEl(e.u); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); (e.crit || e.m > 1.2 ? sfx.crit : sfx.hit)();
+      pop(e.u, '-' + e.d, e.crit ? 'crit' : e.m > 1.2 ? 'sup' : e.m < .9 ? 'weak' : ''); if (e.m > 1.2) pop(e.u, 'Super efficace !', 'lbl'); else if (e.m < .9) pop(e.u, 'Peu efficace…', 'lbl'); if (e.crit) pop(e.u, 'Critique !', 'lbl');
+      if (e.crit || e.m > 1.2) shake(); }
+    else if (e.kind === 'dot') { pop(e.u, '-' + e.d, 'dot-' + e.st); }
+    else if (e.kind === 'heal') { pop(e.u, '+' + e.v, 'heal'); sfx.heal(); }
+    else if (e.kind === 'shield') pop(e.u, '🛡 ' + e.v, 'shield');
+    else if (e.kind === 'status') pop(e.u, STATUS[e.status].n + ' !', 'stx st-' + e.status);
+    else if (e.kind === 'recharge') pop(e.a, '+' + EN_RECH + ' ⚡', 'en');
+    else if (e.kind === 'ko') { const el = unitEl(e.u); el.classList.add('ko'); pop(e.u, 'K.O.', 'crit'); }
+    await sleep(e.kind === 'dmg' ? 160 : 90);
+  }
+  refresh();
+}
+function pop(u, txt, cls) {
+  const el = unitEl(u); if (!el) return; const p = h(`<div class="pop ${cls}">${txt}</div>`); p.style.left = (35 + rnd() * 30) + '%'; p.style.top = (cls === 'lbl' ? 4 : 20 + rnd() * 20) + '%'; el.append(p); setTimeout(() => p.remove(), 1300);
+}
+function shot(a, t, el, big) {
+  const A = unitEl(a).querySelector('.bart').getBoundingClientRect(), T = unitEl(t).querySelector('.bart').getBoundingClientRect();
+  const s = h(`<div class="shot el-${el} ${big ? 'big' : ''}"></div>`); document.body.append(s);
+  const x0 = A.left + A.width / 2, y0 = A.top + A.height / 2, x1 = T.left + T.width / 2, y1 = T.top + T.height / 2;
+  s.animate([{ transform: `translate(${x0}px,${y0}px) scale(.5)` }, { transform: `translate(${x1}px,${y1}px) scale(1.3)` }], { duration: 320, easing: 'ease-in' }).onfinish = () => { s.classList.add('boom'); s.style.transform = `translate(${x1}px,${y1}px)`; setTimeout(() => s.remove(), 380); };
+}
+function shake() { const r = $('#battle'); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); }
+async function ultShow(u, sk, partner) {
+  const E = ELEMENTS[sk.el]; const f = $('#ultfx'); sfx.ult();
+  f.innerHTML = `<div class="rays" style="--c:${E.c};--l:${E.l}"></div><div class="ultart">${dragonSVG(u.sp)}</div>${partner ? `<div class="ultart p2">${dragonSVG(partner.sp)}</div>` : ''}<div class="ultname"><small>${partner ? 'ATTAQUE DUO' : 'ULTIME'}</small>${sk.n}</div>`;
+  f.className = 'ultfx on el-' + sk.el; await sleep(1500); f.classList.add('out'); const fl = h('<div class="flash"></div>'); $('#battle').append(fl); setTimeout(() => fl.remove(), 500); shake(); await sleep(250); f.className = 'ultfx';
+}
+async function finish(r) {
+  if (B.over) return; B.over = true; const st = B.st, idx = B.stageIdx;
+  S.stats.battles++;
+  if (r === 'win') {
+    S.stats.wins++; sfx.win();
+    const lost = B.P.filter(u => !u.alive).length; const stars = lost === 0 ? 3 : lost === 1 ? 2 : 1;
+    const first = !S.stages[idx]; S.stages[idx] = Math.max(S.stages[idx] || 0, stars);
+    const gold = first ? st.gold : Math.round(st.gold * .4), food = first ? st.food : Math.round(st.food * .4), gems = first ? st.gems : (stars === 3 ? 1 : 0);
+    S.gold += gold; S.food += food; S.gems += gems; addXP(first ? 60 + idx * 15 : 20);
+    let rune = null; if (first && st.rune) { rune = addRune(st.rune); }
+    for (const u of B.E) S.seen[u.sp] = 1;
+    emit('battle');
+    await modal({ title: 'Victoire !', cls: 'win', art: `<div class="stars">${[1, 2, 3].map(i => ICON.star(44, i <= stars)).join('')}</div>`,
+      sub: `<div class="rew">${ICON.gold(22)} +${gold} &nbsp; ${ICON.food(22)} +${food}${gems ? ` &nbsp; ${ICON.gem(22)} +${gems}` : ''}</div>${rune ? `<div class="rew">${runeSVG(RUNES[rune.k], 30)} ${RUNES[rune.k].n} obtenue !</div>` : ''}${first ? '' : '<small>Récompenses réduites (étape déjà gagnée)</small>'}`,
+      actions: [{ label: 'Continuer', cls: 'orange', value: 1 }], closable: false });
+  } else { sfx.lose(); emit('battle'); await modal({ title: 'Défaite…', sub: 'Nourris tes dragons, équipe des runes, ou profite des avantages d\'élément (Feu > Nature > Eau > Feu, Foudre > Eau).', actions: [{ label: 'Retour', cls: 'soft', value: 1 }], closable: false }); }
+  $('#battle').className = 'battle'; $('#battle').innerHTML = ''; const d = onDone; B = null; d && d(r);
+}
+function helpModal() {
+  modal({ title: 'Comment combattre', sub: `<div class="help">
+  <p><b>Ordre des tours</b> : la barre du haut montre qui joue ensuite. La <b>vitesse</b> décide.</p>
+  <p><b>Énergie ⚡</b> : +${EN_TURN} par tour (max ${EN_MAX}). Les grosses attaques coûtent cher. <b>Recharger</b> donne +${EN_RECH} et réduit les dégâts reçus.</p>
+  <p><b>Éléments</b> : ${elIcon('feu', 16)} &gt; ${elIcon('nature', 16)} &gt; ${elIcon('eau', 16)} &gt; ${elIcon('feu', 16)}, et ${elIcon('foudre', 16)} &gt; ${elIcon('eau', 16)}. Les hybrides cumulent forces et faiblesses.</p>
+  <p><b>Statuts</b> : 🔥 brûlure, ❄ gel (passe un tour), ⚡ paralysie, ☠ poison, 🛡 bouclier, ✚ régénération, ▲ boost.</p>
+  <p><b>Ultime</b> : la jauge dorée se remplit en frappant et en encaissant.</p>
+  <p><b>Duo</b> : certaines paires de dragons ont une attaque commune.</p>
+  <p><b>Météo</b> : ${B ? B.W.n + ' — ' + B.W.d : ''}</p>
+  <p>Appui long sur une attaque pour lire sa description.</p></div>`, actions: [{ label: 'Compris', cls: 'orange', value: 1 }] });
+}
