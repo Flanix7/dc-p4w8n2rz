@@ -185,7 +185,7 @@ async function pickBreeder(slot, done) {
 async function breedReveal(sp) {
   const D0 = DRAGON[sp]; const ov = h(`<div class="reveal r-${D0.r}"><div class="rays"></div><div class="rv-egg spinin">${eggSVG(null)}</div><div class="rv-t hidden"></div><button class="btn orange big rv-b hidden">À la couveuse !</button></div>`);
   document.body.append(ov); const egg = ov.querySelector('.rv-egg'); sfx.whoosh();
-  await sleep(1100); ov.classList.add('flsh'); egg.innerHTML = eggSVG(sp); egg.classList.add('pop'); (D0.legend ? sfx.legend : sfx.breed)(); confetti(D0.legend ? 80 : 30, [D0.look.c1, D0.look.c4, '#FFD23F']);
+  await sleep(1100); ov.classList.add('flsh'); egg.innerHTML = eggSVG(sp); egg.classList.add('popin'); (D0.legend ? sfx.legend : sfx.breed)(); confetti(D0.legend ? 80 : 30, [D0.look.c1, D0.look.c4, '#FFD23F']);
   const t = ov.querySelector('.rv-t'); t.innerHTML = `<h2>Œuf ${RARITY[D0.r].n.toLowerCase()} !</h2><div>${elsHtml(D0.els, 26)} ${RCH(D0.r)}</div><p>Il éclora dans ${fmtT(RARITY[D0.r].hatch)}.</p>${D0.legend ? '<p class="new">UN ŒUF LÉGENDAIRE !!</p>' : ''}`;
   await sleep(500); t.classList.remove('hidden'); const b = ov.querySelector('.rv-b'); b.classList.remove('hidden');
   await new Promise(r => b.onclick = r); ov.remove();

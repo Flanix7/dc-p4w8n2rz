@@ -1,8 +1,8 @@
 {
  "web": "0.1.0",
- "build": "mx79cv9c",
+ "build": "mx79eznk",
  "files": {
-  "css/style.css": "3b0a81eb52",
+  "css/style.css": "2b5f8661b8",
   "fonts/OFL-Fredoka.txt": "da76025b0f",
   "fonts/fredoka-latin-500-normal.woff2": "d0feaff862",
   "fonts/fredoka-latin-600-normal.woff2": "f56ba4069e",
@@ -18,7 +18,7 @@
   "js/battle.js": "8555b7f91f",
   "js/data.js": "4bc0c55a13",
   "js/main.js": "fc7be0c708",
-  "js/screens.js": "56820759f5",
+  "js/screens.js": "144db4aec7",
   "js/social.js": "dd9ebd1929",
   "js/state.js": "c6d05ffe28",
   "js/ui.js": "758219d070",

@@ -1,7 +1,7 @@
 // DRACOLIA service worker — cache versionné.
 // Web/PWA : réseau d'abord + cache de secours (hors-ligne). La nouvelle version attend, puis le jeu affiche
 // « Nouvelle version disponible ». APK (localhost) : contenu téléchargé en direct d'abord, sinon fichiers embarqués.
-const VERSION = '0.1.0-mx79cv9c';
+const VERSION = '0.1.0-mx79eznk';
 const CACHE = 'dracolia-' + VERSION, LIVE = 'dracolia-live';
 const APP = self.location.hostname === 'localhost';
 const CORE = ['./', 'index.html', 'css/style.css', 'js/main.js', 'js/data.js', 'js/art.js', 'js/state.js', 'js/ui.js', 'js/audio.js', 'js/screens.js', 'js/battle.js', 'js/social.js', 'js/update.js', 'manifest.webmanifest', 'fonts/fredoka-latin-600-normal.woff2', 'fonts/fredoka-latin-700-normal.woff2', 'icons/icon-192.png'];

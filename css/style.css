@@ -200,7 +200,7 @@ h3 small{font-weight:500;color:#9A7A50;font-size:12px}
 @keyframes burst{to{transform:scale(1.6);opacity:0}}
 .rv-egg.spinin{animation:spinin 1.1s ease-in}
 @keyframes spinin{0%{transform:scale(.3) rotate(-540deg);opacity:0}100%{transform:scale(1) rotate(0)}}
-.rv-egg.pop{animation:pop .5s cubic-bezier(.2,1.8,.4,1)}
+.rv-egg.popin{animation:pop .5s cubic-bezier(.2,1.8,.4,1)}
 .reveal.flsh::after{content:'';position:absolute;inset:0;background:#fff;animation:flash .5s forwards;pointer-events:none}
 @keyframes flash{from{opacity:1}to{opacity:0}}
 .rv-d{position:relative;width:min(280px,70vw);height:min(280px,70vw);z-index:2;animation:popd .7s cubic-bezier(.2,1.6,.4,1)}
