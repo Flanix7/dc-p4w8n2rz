@@ -1,8 +1,8 @@
 {
- "web": "0.1.0",
- "build": "mx79f0mv",
+ "web": "0.2.0",
+ "build": "mx7a87jw",
  "files": {
-  "css/style.css": "2b5f8661b8",
+  "css/style.css": "5ab378d884",
   "fonts/OFL-Fredoka.txt": "da76025b0f",
   "fonts/fredoka-latin-500-normal.woff2": "d0feaff862",
   "fonts/fredoka-latin-600-normal.woff2": "f56ba4069e",
@@ -13,12 +13,14 @@
   "icons/icon-maskable-512.png": "3cba025990",
   "img/splash.jpg": "98e20363ee",
   "index.html": "1bc0add7f2",
-  "js/art.js": "c77d5ac4a9",
+  "js/art.js": "bc06c84565",
   "js/audio.js": "c516050ed4",
-  "js/battle.js": "8555b7f91f",
-  "js/data.js": "4bc0c55a13",
-  "js/main.js": "fc7be0c708",
-  "js/screens.js": "144db4aec7",
+  "js/battle.js": "4fc989a5cb",
+  "js/data.js": "08598f4907",
+  "js/dragon.js": "e10bc15ed4",
+  "js/main.js": "47735afd29",
+  "js/scene.js": "35dabef1f9",
+  "js/screens.js": "c4282418b4",
   "js/social.js": "dd9ebd1929",
   "js/state.js": "c6d05ffe28",
   "js/ui.js": "758219d070",
@@ -27,8 +29,8 @@
   "robots.txt": "f71d20196d"
  },
  "apk": {
-  "versionCode": 1,
-  "versionName": "0.1.0",
+  "versionCode": 2,
+  "versionName": "0.2.0",
   "url": "",
   "notes": ""
  }

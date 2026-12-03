@@ -3,7 +3,7 @@
 // combos d'équipe, jauge d'ultime, météo d'arène, runes.
 import { DRAGON, SKILLS, ULTS, ULT_NAMES, COMBOS, STATUS, WEATHER, STAGES, ELEMENTS, elemMult, RUNES } from './data.js';
 import { S, D, stats, addXP, addRune, emit } from './state.js';
-import { dragonSVG, elIcon, arenaBG, pedestal, ICON, runeSVG } from './art.js';
+import { dragonSVG, elIcon, arenaBG, pedestal, ICON, runeSVG, skillIcon } from './art.js';
 import { sfx, elSfx } from './audio.js';
 import { modal, toast, $, h, sleep } from './ui.js';
 
@@ -134,9 +134,9 @@ const unitEl = u => $(`#bt-${u.side}${u.i}`);
 export function openBattle(stageIdx, teamUids, done) {
   B = makeBattle(stageIdx, teamUids); onDone = done; busy = false; pick = null; window.__B = B;
   const root = $('#battle'); root.className = 'battle on w-' + B.wk;
-  root.innerHTML = `${arenaBG()}<div class="wfx"></div>
+  root.innerHTML = `${arenaBG(B.wk)}<div class="wfx"></div>
   <div class="bt-top"><button class="b-quit" id="btQuit">✕</button><div class="b-title"><b>${B.st.n}</b><span class="wchip">${B.W.n}</span></div><button class="b-info" id="btInfo">?</button></div>
-  <div class="order" id="btOrder"></div>
+  <div class="order still" id="btOrder"></div>
   <div class="row foes">${B.E.map(u => slot(u)).join('')}</div>
   <div class="b-log" id="btLog"></div>
   <div class="row mine">${B.P.map(u => slot(u)).join('')}</div>
@@ -170,10 +170,10 @@ function panel() {
   if (!u || u.side !== 'p' || busy) { p.innerHTML = `<div class="wait">${u && u.side === 'e' ? 'Tour de l\'adversaire…' : ''}</div>`; return; }
   const c = comboFor(B, u);
   p.innerHTML = `<div class="pnm"><b>${u.n}</b><span class="enlab">${ICON.bolt(16)} ${u.en}/${EN_MAX}</span><span class="hint" id="btHint">${pick ? 'Choisis une cible ↑' : 'Choisis une attaque'}</span></div>
-  <div class="skills">${u.skills.map(id => { const s = SKILLS[id]; const E = ELEMENTS[s.el]; return `<button class="sk ${u.en < s.cost ? 'off' : ''} ${pick === id ? 'sel' : ''}" data-a="${id}" style="--c:${E.c};--d:${E.d}"><span class="ski">${elIcon(s.el, 30)}</span><span class="skn">${s.n}</span><span class="skc">${s.cost ? s.cost + '⚡' : 'gratuit'}</span></button>`; }).join('')}</div>
-  <div class="acts"><button class="ac rech" data-a="recharge">Recharger<small>+${EN_RECH}⚡ et garde</small></button>
-  ${c ? `<button class="ac duo ${u.en < c.cost ? 'off' : ''}" data-a="combo">Duo : ${c.n}<small>avec ${c.partner.n} · ${c.cost}⚡</small></button>` : `<button class="ac duo off" data-a="none">Duo<small>aucun partenaire</small></button>`}
-  <button class="ac ult ${u.ult >= 100 ? 'ready' : 'off'}" data-a="ult">ULTIME<small>${u.ult >= 100 ? ULT_NAMES[u.sp] : Math.floor(u.ult) + ' %'}</small></button></div>`;
+  <div class="skills">${u.skills.map(id => { const s = SKILLS[id]; const E = ELEMENTS[s.el]; return `<button class="sk ${u.en < s.cost ? 'off' : ''} ${pick === id ? 'sel' : ''}" data-a="${id}" style="--c:${E.c};--d:${E.d}"><span class="ski">${skillIcon(id, s.el, 44)}</span><span class="skn">${s.n}</span><span class="skc">${s.cost ? s.cost + '⚡' : 'gratuit'}</span></button>`; }).join('')}</div>
+  <div class="acts"><button class="ac rech" data-a="recharge"><i class="ski">${skillIcon('rest', 'foudre', 28)}</i><span>Recharger<small>+${EN_RECH}⚡ et garde</small></span></button>
+  ${c ? `<button class="ac duo ${u.en < c.cost ? 'off' : ''}" data-a="combo"><i class="ski">${skillIcon('duo', c.el || u.els[0], 28)}</i><span>Duo : ${c.n}<small>avec ${c.partner.n} · ${c.cost}⚡</small></span></button>` : `<button class="ac duo off" data-a="none"><i class="ski">${skillIcon('duo', u.els[0], 28)}</i><span>Duo<small>aucun partenaire</small></span></button>`}
+  <button class="ac ult ${u.ult >= 100 ? 'ready' : 'off'}" data-a="ult"><i class="ski">${skillIcon('ult', u.els[0], 28)}</i><span>ULTIME<small>${u.ult >= 100 ? ULT_NAMES[u.sp] : Math.floor(u.ult) + ' %'}</small></span></button></div>`;
   p.querySelectorAll('[data-a]').forEach(b => b.onclick = () => choose(b.dataset.a, b));
   // appui long = description
   p.querySelectorAll('.sk').forEach(b => { let t; b.onpointerdown = () => { t = setTimeout(() => { const s = SKILLS[b.dataset.a]; toast(`${s.n} : ${s.d}`); }, 450); }; b.onpointerup = b.onpointerleave = () => clearTimeout(t); });
@@ -241,8 +241,30 @@ function shot(a, t, el, big) {
   const A = unitEl(a).querySelector('.bart').getBoundingClientRect(), T = unitEl(t).querySelector('.bart').getBoundingClientRect();
   const s = h(`<div class="shot el-${el} ${big ? 'big' : ''}"></div>`); document.body.append(s);
   const x0 = A.left + A.width / 2, y0 = A.top + A.height / 2, x1 = T.left + T.width / 2, y1 = T.top + T.height / 2;
-  s.animate([{ transform: `translate(${x0}px,${y0}px) scale(.5)` }, { transform: `translate(${x1}px,${y1}px) scale(1.3)` }], { duration: 320, easing: 'ease-in' }).onfinish = () => { s.classList.add('boom'); s.style.transform = `translate(${x1}px,${y1}px)`; setTimeout(() => s.remove(), 380); };
+  s.animate([{ transform: `translate(${x0}px,${y0}px) scale(.5)` }, { transform: `translate(${x1}px,${y1}px) scale(1.3)` }], { duration: 320, easing: 'ease-in' }).onfinish = () => { s.classList.add('boom'); s.style.transform = `translate(${x1}px,${y1}px)`; setTimeout(() => s.remove(), 380); vfx(x1, y1, el, big); };
 }
+// effets élémentaires à l'impact (particules légères, nettoyées automatiquement)
+function vfx(x, y, el, big) {
+  const root = h('<div class="vfx"></div>'); document.body.append(root);
+  const ring = h('<div class="vring"></div>'); ring.style.borderColor = ELEMENTS[el].l || '#fff'; root.append(ring);
+  ring.animate([{ transform: `translate(${x}px,${y}px) scale(.3)`, opacity: 1 }, { transform: `translate(${x}px,${y}px) scale(${big ? 6 : 4})`, opacity: 0 }], { duration: 420, easing: 'ease-out' });
+  const n = big ? 16 : 10;
+  for (let i = 0; i < n; i++) {
+    const p = h(`<i class="vp ${el}"></i>`); root.append(p);
+    const a = rnd() * Math.PI * 2, d = 30 + rnd() * (big ? 70 : 45);
+    let dx = Math.cos(a) * d, dy = Math.sin(a) * d;
+    if (el === 'feu') dy -= 30; if (el === 'eau') dy = Math.abs(dy) * .6 - 10; if (el === 'nature') { dx *= 1.3; dy -= 20; }
+    const rot = el === 'foudre' ? a * 57 + 90 : rnd() * 360;
+    p.animate([{ transform: `translate(${x}px,${y}px) rotate(${rot}deg) scale(1.3)`, opacity: 1 }, { transform: `translate(${x + dx * .7}px,${y + dy * .7}px) rotate(${rot + (el === 'nature' ? 160 : 0)}deg) scale(1.1)`, opacity: 1, offset: .55 }, { transform: `translate(${x + dx}px,${y + dy + (el === 'eau' ? 30 : 0)}px) rotate(${rot + (el === 'nature' ? 260 : 0)}deg) scale(.3)`, opacity: 0 }], { duration: 520 + rnd() * 260, easing: 'cubic-bezier(.2,.7,.3,1)' });
+  }
+  if (el === 'foudre') { // éclair qui tombe sur la cible
+    const W = innerWidth; let d = `M${x + 10} 0`, cy = 0; while (cy < y) { cy += 26 + rnd() * 20; d += ` L${x - 14 + rnd() * 28} ${Math.min(cy, y)}`; }
+    const b = h(`<svg class="vbolt" viewBox="0 0 ${W} ${innerHeight}" width="${W}" height="${innerHeight}"><path d="${d}" fill="none" stroke="#FFF36A" stroke-width="7" opacity=".5"/><path d="${d}" fill="none" stroke="#fff" stroke-width="2.5"/></svg>`);
+    root.append(b); b.animate([{ opacity: 1 }, { opacity: .2 }, { opacity: 1 }, { opacity: 0 }], { duration: 300 });
+  }
+  setTimeout(() => root.remove(), 900);
+}
+window.__vfx = vfx;
 function shake() { const r = $('#battle'); r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); }
 async function ultShow(u, sk, partner) {
   const E = ELEMENTS[sk.el]; const f = $('#ultfx'); sfx.ult();

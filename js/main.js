@@ -16,6 +16,7 @@ const NAV = {
 };
 
 function boot() {
+  document.body.classList.toggle("calm", !!S.calm);
   $('#icGold').innerHTML = ICON.gold(26); $('#icGem').innerHTML = ICON.gem(26); $('#icFood').innerHTML = ICON.food(26);
   $('#btnDaily').innerHTML = ICON.gift(26); $('#btnFriends').innerHTML = ICON.friends(26); $('#btnGear').innerHTML = ICON.gear(26);
   document.querySelectorAll('#nav button').forEach(b => { b.querySelector('.nb').innerHTML = NAV[b.dataset.n]; b.onclick = () => { sfx.tap(); ({ market: () => marketScreen(), breed: breedScreen, hatch: hatcheryScreen, battle: mapScreen, album: () => albumScreen() })[b.dataset.n](); }; });

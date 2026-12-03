@@ -1,7 +1,7 @@
 // DRACOLIA — écrans : île, couveuse, croisement, marché, album, carte de combat, fiches.
 import { DRAGON, DRAGONS, ELEMENTS, EL_KEYS, RARITY, SKILLS, HABITATS, HAB_MAX, habSlots, habCap, habUpCost, habMult, goldPerMin, feedCost, MAX_LVL, CROPS, EGG_SHOP, RUNES, RUNE_PRICE, STAGES, WEATHER, COMBOS, SECRETS, HYBRID_OF, breedOdds, rollBreed, DAILY, ULT_NAMES, xpNeed, VERSION } from './data.js';
 import { S, D, emit, save, now, newDragon, habDragons, habRate, habGold, collect, touchHab, freeSlot, canLiveIn, autoPlace, feed, stats, power, addRune, equipRune, eggLeft, speedCost, addEgg, hatch, dailyReady, claimDaily, fmtT, fmtN, addXP, reset } from './state.js';
-import { dragonSVG, eggSVG, habitatSVG, nestSVG, islandBG, elIcon, ICON, runeSVG } from './art.js';
+import { dragonSVG, eggSVG, habitatSVG, nestSVG, islandBG, elIcon, ICON, runeSVG, skillIcon } from './art.js';
 import { sfx } from './audio.js';
 import { $, h, sleep, toast, modal, sheet, fly, bump, confetti } from './ui.js';
 import { openBattle } from './battle.js';
@@ -20,10 +20,16 @@ export function renderHUD() {
 }
 
 // ================= Île =================
+// particules d'ambiance autour des habitats (braises, bulles, étincelles, lucioles)
+function ambient() {
+  const pts = []; const add = (cls, x, y, n, dx = 60, dy = 40) => { for (let i = 0; i < n; i++) pts.push(`<i class="amb ${cls}" style="left:${x + Math.random() * dx}px;top:${y + Math.random() * dy}px;animation-delay:-${(Math.random() * 4).toFixed(2)}s"></i>`); };
+  add('a-ember', 60, 210, 6, 70, 50); add('a-bub', 50, 560, 5, 90, 40); add('a-spark', 250, 180, 5, 90, 80); add('a-fly', 240, 480, 6, 120, 120);
+  return `<div class="ambl">${pts.join('')}</div>`;
+}
 const HAB_POS = { feu: [2, 150], foudre: [198, 150], eau: [2, 440], nature: [198, 440] };
 export function renderIsland() {
   const isl = $('#isl');
-  if (!isl.dataset.bg) { isl.innerHTML = islandBG() + '<div id="islLayer"></div>'; isl.dataset.bg = 1; }
+  if (!isl.dataset.bg) { isl.innerHTML = islandBG() + '<div id="islLayer"></div>' + ambient(); isl.dataset.bg = 1; }
   const L = $('#islLayer'); let html = '';
   for (const el of EL_KEYS) {
     const H = S.habs[el]; const [x, y] = HAB_POS[el]; const ds = habDragons(el);
@@ -91,7 +97,7 @@ export function dragonSheet(d) {
    <div class="statg"><div><small>PV</small><b>${s.hp}</b></div><div><small>ATQ</small><b>${s.atk}</b></div><div><small>DÉF</small><b>${s.def}</b></div><div><small>VIT</small><b>${s.spd}</b></div><div><small>Or/min</small><b>${fmtN(goldPerMin(d.sp, d.lvl))}</b></div><div><small>Puissance</small><b>${power(d)}</b></div></div>
    <button class="btn orange big" id="dFeed" ${d.lvl >= MAX_LVL || S.food < fc ? 'disabled' : ''}>${d.lvl >= MAX_LVL ? 'Niveau max' : `Nourrir · ${fmtN(fc)} ${ICON.food(18)}`}</button>
    <h3>Runes</h3><div class="runes">${[0, 1].map(i => { const r = d.runes[i] && S.runes.find(x => x.id === d.runes[i]); return `<button class="rslot" data-slot="${i}">${r ? runeSVG(RUNES[r.k], 40) + `<span>${RUNES[r.k].n}</span>` : '<i>+</i><span>Emplacement libre</span>'}</button>`; }).join('')}</div>
-   <h3>Attaques</h3><div class="sklist">${sp.sk.map(id => { const k = SKILLS[id]; return `<div class="skl">${elIcon(k.el, 26)}<div><b>${k.n}</b> <em>${k.cost ? k.cost + ' ⚡' : 'gratuit'}</em><br><small>${k.pow ? 'Puissance ' + k.pow + ' · ' : ''}${k.d}</small></div></div>`; }).join('')}
+   <h3>Attaques</h3><div class="sklist">${sp.sk.map(id => { const k = SKILLS[id]; return `<div class="skl">${skillIcon(id, k.el, 34)}<div><b>${k.n}</b> <em>${k.cost ? k.cost + ' ⚡' : 'gratuit'}</em><br><small>${k.pow ? 'Puissance ' + k.pow + ' · ' : ''}${k.d}</small></div></div>`; }).join('')}
    <div class="skl ult">${ICON.star(26)}<div><b>Ultime : ${ULT_NAMES[d.sp]}</b><br><small>Se déclenche quand la jauge dorée est pleine.</small></div></div></div>
    ${combos.length ? `<h3>Duos</h3>${combos.map(c => { const o = c.a === d.sp ? c.b : c.a; return `<div class="skl duo"><div class="mini-d">${S.owned[o] ? dragonSVG(o) : `<div class="sil">${dragonSVG(o)}</div>`}</div><div><b>${c.n}</b> avec ${S.owned[o] ? DRAGON[o].n : '???'}<br><small>${c.cost} ⚡ · ${c.pow ? 'Puissance ' + c.pow : 'Soutien'}</small></div></div>`; }).join('')}` : ''}
    <div class="row2"><button class="btn ${inTeam ? 'soft' : 'blue'}" id="dTeam">${inTeam ? 'Retirer de l\'équipe' : 'Mettre dans l\'équipe'}</button><button class="btn soft" id="dMove">Changer d'habitat</button></div></div>`);
@@ -288,12 +294,14 @@ export function friendsScreen() {
 export function settingsScreen(checkUpdates) {
   const m = sheet('Réglages', `<div class="settings">
     <button class="btn soft big" id="stSound">Son : ${S.sound ? 'activé' : 'coupé'}</button>
+    <button class="btn soft big" id="stCalm">Animations : ${S.calm ? 'réduites' : 'complètes'}</button>
     <button class="btn blue big" id="stUpd">Vérifier les mises à jour</button>
     <button class="btn soft big" id="stHelp">Comment jouer</button>
     <div class="kv"><span>Dragons</span><b>${S.dragons.length}</b></div><div class="kv"><span>Combats gagnés</span><b>${S.stats.wins}/${S.stats.battles}</b></div><div class="kv"><span>Croisements</span><b>${S.stats.bred}</b></div><div class="kv"><span>Éclosions</span><b>${S.stats.hatched}</b></div>
     <p class="muted c">Dracolia ${VERSION} · Flanix Games<br>Jeu 100 % gratuit, sans achat. Les gemmes se gagnent en jouant.<br>Graphismes et sons faits en code · police Fredoka (OFL).</p>
     <button class="btn red" id="stReset">Effacer ma partie</button></div>`);
   m.querySelector('#stSound').onclick = () => { S.sound = !S.sound; emit('sound'); m.remove(); settingsScreen(checkUpdates); };
+  m.querySelector('#stCalm').onclick = () => { S.calm = !S.calm; document.body.classList.toggle('calm', !!S.calm); save(); m.remove(); settingsScreen(checkUpdates); };
   m.querySelector('#stUpd').onclick = () => checkUpdates({ manual: true });
   m.querySelector('#stHelp').onclick = () => howTo();
   m.querySelector('#stReset').onclick = async () => { if (await modal({ title: 'Tout effacer ?', sub: 'Ta progression sera perdue définitivement.', actions: [{ label: 'Effacer', cls: 'red', value: 1 }, { label: 'Annuler', cls: 'soft', value: 0 }] })) { reset(); location.reload(); } };
