@@ -27,7 +27,7 @@ export function renderIsland() {
   const L = $('#islLayer'); let html = '';
   for (const el of EL_KEYS) {
     const H = S.habs[el]; const [x, y] = HAB_POS[el]; const ds = habDragons(el);
-    html += `<div class="habw ${H.built ? '' : 'unbuilt'}" data-el="${el}" style="left:${x}px;top:${y}px">
+    html += `<div class="habw ${H.built ? '' : 'unbuilt'} ${el === 'foudre' || el === 'nature' ? 'rc' : ''}" data-el="${el}" style="left:${x}px;top:${y}px">
       <div class="habart">${habitatSVG(el, H.lvl, H.built)}</div>
       ${H.built ? ds.map((d, i) => `<div class="idrg n${i}" data-uid="${d.uid}" style="--dl:${i * .4}s">${dragonSVG(d.sp, { flip: el === 'foudre' || el === 'nature' })}</div>`).join('') : `<div class="buildtag">${ICON.lock(16)} ${HABITATS[el].n}<br><b>${fmtN(HABITATS[el].build)}</b> ${ICON.gold(14)}</div>`}
       ${H.built ? `<div class="hlab">${HABITATS[el].n} <b>${H.lvl}</b></div><div class="bub hidden" data-el="${el}">${ICON.gold(26)}<b></b></div>` : ''}

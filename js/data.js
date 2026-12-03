@@ -202,7 +202,7 @@ export const STAGES = [
   { n: 'Prairie des Œufs', w: 'clair', foes: [['feuillu', 1], ['braisillon', 1]], gold: 150, gems: 5, food: 100 },
   { n: 'Rivière Chantante', w: 'pluie', foes: [['gouttelin', 2], ['gouttelin', 2], ['feuillu', 1]], gold: 220, gems: 5, food: 150, rune: 'vie' },
   { n: 'Cratère Fumant', w: 'canicule', foes: [['braisillon', 3], ['braisillon', 3], ['pyrocorne', 2]], gold: 300, gems: 8, food: 200 },
-  { n: 'Pic des Orages', w: 'orage', foes: [['etincelle', 4], ['voltigrif', 3], ['etincelle', 4]], gold: 380, gems: 8, food: 250, rune: 'force' },
+  { n: 'Pic des Orages', w: 'orage', foes: [['etincelle', 3], ['voltigrif', 3], ['etincelle', 3]], gold: 380, gems: 8, food: 250, rune: 'force' },
   { n: 'Bois Murmurant', w: 'brume', foes: [['feuillu', 5], ['sylvecorne', 4], ['marecor', 3]], gold: 460, gems: 10, food: 300 },
   { n: 'Lagon de Cristal', w: 'blizzard', foes: [['marevoile', 5], ['gouttelin', 6], ['tempetin', 4]], gold: 560, gems: 10, food: 350, rune: 'givre' },
   { n: 'Forge du Ciel', w: 'canicule', foes: [['fulgurain', 6], ['pyrocorne', 6], ['voltigrif', 6]], gold: 680, gems: 12, food: 400 },

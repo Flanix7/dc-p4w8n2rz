@@ -98,7 +98,7 @@ export function act(B, a, action, target) {
 export function startTurn(B, u) {
   const ev = []; u.en = Math.min(EN_MAX, u.en + EN_TURN);
   if (u.st.brulure) { const d = dealDamage(B, null, u, Math.round(u.max * .06)); ev.push({ kind: 'dot', u, d, st: 'brulure' }); }
-  if (u.alive && u.st.poison) { const d = dealDamage(B, null, u, Math.round(u.max * .035 * u.st.poison.stack)); u.st.poison.stack = Math.min(4, u.st.poison.stack + 1); ev.push({ kind: 'dot', u, d, st: 'poison' }); }
+  if (u.alive && u.st.poison) { const ps = u.st.poison; ps.stack = Math.min(4, ps.stack + 1); const d = dealDamage(B, null, u, Math.round(u.max * .035 * (ps.stack - 1))); ev.push({ kind: 'dot', u, d, st: 'poison' }); }
   if (u.alive && u.st.soin) { const v = heal(B, u, .08); if (v) ev.push({ kind: 'heal', u, v }); }
   if (u.alive && u.regen) { const v = heal(B, u, u.regen); if (v) ev.push({ kind: 'heal', u, v }); }
   if (!u.alive) { ev.push({ kind: 'ko', u }); return { ev, skip: true }; }
@@ -132,7 +132,7 @@ export function aiChoose(B, u) {
 let B = null, busy = false, pick = null, onDone = null;
 const unitEl = u => $(`#bt-${u.side}${u.i}`);
 export function openBattle(stageIdx, teamUids, done) {
-  B = makeBattle(stageIdx, teamUids); onDone = done; busy = false; pick = null;
+  B = makeBattle(stageIdx, teamUids); onDone = done; busy = false; pick = null; window.__B = B;
   const root = $('#battle'); root.className = 'battle on w-' + B.wk;
   root.innerHTML = `${arenaBG()}<div class="wfx"></div>
   <div class="bt-top"><button class="b-quit" id="btQuit">✕</button><div class="b-title"><b>${B.st.n}</b><span class="wchip">${B.W.n}</span></div><button class="b-info" id="btInfo">?</button></div>
